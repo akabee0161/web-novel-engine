@@ -831,12 +831,18 @@ test('長い本文は文か読点の切れ目で分かれ、続きは読み終�
       const read = document.querySelector('.wn-roll')!.firstChild!
       const range = document.createRange()
       range.selectNodeContents(read)
-      const old = read instanceof Text ? [...range.getClientRects()].map(mid) : []
-      return { first: Math.min(...now), last: Math.max(...now), read: old.at(-1) ?? null, rows: Math.floor(box.height / line) }
+      const old = read instanceof Text ? [...range.getClientRects()].at(-1) : undefined
+      // 読み終えた行の中心が、枠の1行目の中心から何 px ずれているか
+      const shift = old ? old.top + old.height / 2 - (box.top + line / 2) : null
+      return { first: Math.min(...now), last: Math.max(...now), shift, rows: Math.floor(box.height / line) }
     })
     expect(seen.first).toBeGreaterThanOrEqual(0)
     expect(seen.last).toBeLessThan(seen.rows)
-    if (n > 1) expect(seen.read).toBe(0)
+    if (n > 1) {
+      expect(seen.shift).not.toBeNull()
+      // 文字の高さの丸めで 1px 近くずれるので、その分は許す（1行は約 90px）
+      expect(Math.abs(seen.shift!)).toBeLessThan(3)
+    }
     if (n === total) break
     expect(pages.at(-1)).toMatch(/[。！？、][」』）]*$/)
     await tapNext(page)

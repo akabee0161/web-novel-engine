@@ -55,7 +55,7 @@ export function computePages(host: HTMLElement, text: string, maxHeight: number)
 }
 
 /** 文の終わりと、それに続く閉じ括弧 */
-const SENTENCE_END = /[。！？!?]+[」』）)]*/g
+const SENTENCE_END = /[。！？!?]+[」』】）)〉》〕\]”]*/g
 const COMMA = /、/g
 
 /**
