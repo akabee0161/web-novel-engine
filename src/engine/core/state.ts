@@ -9,6 +9,8 @@ export type Snapshot = {
   sprites: Sprite[]
   speed: 'slow' | 'normal'
   flashback: boolean
+  /** 今いる章。@chapter の引数そのもの */
+  chapter: string | null
   vars: Record<string, unknown>
 }
 
@@ -42,6 +44,8 @@ export type EngineState = {
      * fadeMs を使うと、後続の @wait などで duration が変わり、終わったフェードがやり直される
      */
     bgFadeMs: number
+    /** 章題を画面いっぱいに出しているか。@chapter で立ち、次の本文を出すときに下りる */
+    chapterCard: boolean
     backlog: BacklogEntry[]
   }
 }
@@ -52,7 +56,7 @@ export type EngineState = {
  */
 export function initialState(sceneId: string): EngineState {
   return {
-    snapshot: { bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, vars: {} },
+    snapshot: { bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, chapter: null, vars: {} },
     progress: { scene: sceneId, index: 0, pc: 0 },
     view: {
       phase: 'performing',
@@ -63,6 +67,7 @@ export function initialState(sceneId: string): EngineState {
       page: { current: 0, total: 1 },
       fadeMs: 0,
       bgFadeMs: 0,
+      chapterCard: false,
       backlog: [],
     },
   }

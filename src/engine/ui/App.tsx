@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Runtime } from '../core/runtime.ts'
 import { Backlog } from './Backlog.tsx'
+import { Chapter } from './Chapter.tsx'
 import { MessageBox } from './MessageBox.tsx'
 import { SaveMenu } from './SaveMenu.tsx'
 import { Settings } from './Settings.tsx'
@@ -102,6 +103,7 @@ export function App({ runtime }: { runtime: Runtime }) {
             <div className="wn-msg-area">
               <MessageBox runtime={runtime} state={state} />
             </div>
+            <Chapter state={state} />
             {/* 演出中・文字送り中は導線ごと出さない。開ける条件はセーブ可能点と同じ */}
             {ui === 'none' && runtime.canOpenUi() && (
               <div className="wn-corner" onClick={(e) => e.stopPropagation()}>

@@ -160,6 +160,48 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   padding: calc(0.8 * var(--wn-u)) calc(2 * var(--wn-u));
 }
 
+/* 今いる章。右上の .wn-corner に重ならない幅で切る */
+.wn-chapter-now {
+  position: absolute;
+  top: calc(2.8 * var(--wn-u)); left: calc(2.4 * var(--wn-u));
+  max-width: 34cqw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(1.7 * var(--wn-u));
+  text-shadow: 0 0 0.4em rgba(0, 0, 0, 0.75);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+/* 章題。出しておく時間は runtime.ts の CHAPTER_MS が持つ。
+   600ms はその前半と同じ値なので、変えるときは両方直す */
+@keyframes wn-chapter-in { from { opacity: 0; } to { opacity: 1; } }
+.wn-chapter-card {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2.4 * var(--wn-u));
+  text-align: center;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 600ms linear, visibility 0s 600ms;
+}
+.wn-chapter-card.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+  animation: wn-chapter-in 600ms linear;
+}
+/* 字間は最後の文字の後ろにも付くので、同じだけ字下げして中央に揃える */
+.wn-chapter-label { font-size: calc(2.4 * var(--wn-u)); letter-spacing: 0.3em; text-indent: 0.3em; opacity: 0.75; }
+.wn-chapter-name { padding: 0 5cqw; font-size: calc(5 * var(--wn-u)); font-weight: 600; letter-spacing: 0.12em; text-indent: 0.12em; }
+
 .wn-overlay {
   position: absolute;
   inset: 0;
@@ -187,7 +229,7 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
 .wn-slots { display: flex; flex-direction: column; gap: calc(1.2 * var(--wn-u)); overflow-y: auto; }
 .wn-slot {
   display: grid;
-  grid-template-columns: 12cqw 16cqw 1fr auto;
+  grid-template-columns: 12cqw 24cqw 1fr auto;
   gap: calc(1.5 * var(--wn-u));
   align-items: baseline;
   padding: calc(1.4 * var(--wn-u)) calc(2 * var(--wn-u));
@@ -201,6 +243,9 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   cursor: pointer;
 }
 .wn-slot:disabled { opacity: 0.35; cursor: default; }
+.wn-slot-chapter, .wn-slot-scene { display: block; }
+/* 章があるときだけ、場所を一段小さくして章の下に添える */
+.wn-slot-chapter + .wn-slot-scene { margin-top: calc(0.3 * var(--wn-u)); font-size: calc(1.6 * var(--wn-u)); opacity: 0.65; }
 .wn-slot-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.85; }
 .wn-slot-time, .wn-slot-empty { opacity: 0.55; font-size: calc(1.6 * var(--wn-u)); }
 
@@ -272,4 +317,10 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
 
   /* 指で押せる大きさを確保する。文字サイズの係数では 44px に届かない */
   .wn-button, .wn-choice, .wn-slot { min-height: 44px; }
+
+  /* 左上に章が並ぶので、ボタンの左右を詰めて幅を空ける。
+     縦の位置は 44px のボタンの中央に合わせる */
+  .wn-corner .wn-button { padding-left: calc(1.6 * var(--wn-u)); padding-right: calc(1.6 * var(--wn-u)); }
+  .wn-chapter-now { top: calc(2 * var(--wn-u) + 14px); max-width: 36cqw; }
+  .wn-chapter-name { font-size: calc(4.2 * var(--wn-u)); }
 }

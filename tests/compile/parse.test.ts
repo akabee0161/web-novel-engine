@@ -107,6 +107,14 @@ describe('命令のパース', () => {
     expect(steps('@flashback off\nx')[0]).toEqual({ t: 'flashback', on: false })
   })
 
+  it('@chapter は空白を含む章題をそのまま取る', () => {
+    expect(steps('@chapter 第一章　棚の奥\nx')[0]).toEqual({ t: 'chapter', title: '第一章　棚の奥' })
+  })
+
+  it('@chapter に章題が無ければ落ちる', () => {
+    expect(() => parse('@chapter\nx', 'test.wn')).toThrow('test.wn:1: @chapter は章題が要る')
+  })
+
   it('@title / @protagonist はメタに抜ける', () => {
     const r = parse('@title 消えた一篇\n@protagonist ハル\n本文', 'test.wn')
     expect(r.title).toBe('消えた一篇')

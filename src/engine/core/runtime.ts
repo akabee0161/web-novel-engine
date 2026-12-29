@@ -1,5 +1,6 @@
 import { nullAudio, type AudioPort } from './audio.ts'
 import { Backlog } from './backlog.ts'
+import { chapterAt } from './chapter.ts'
 import { ReadSet } from './read.ts'
 import { LoadError, parseSave, serializeSave, type SaveData, type SaveMeta } from './save.ts'
 import type { CompiledScript, Step } from './script.ts'
@@ -24,6 +25,9 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 
 /** @flashback の切替にかける時間。台本に引数がないのでエンジン側の定数。style.css と揃える */
 const FLASHBACK_FADE_MS = 600
+
+/** 章題を出しておく時間。前半 600ms は出てくるまでのフェードで、style.css の .wn-chapter-card と揃える */
+const CHAPTER_MS = 600 + 2500
 
 export class Runtime {
   readonly script: CompiledScript
@@ -204,6 +208,9 @@ export class Runtime {
       list.push({
         slot,
         scene: data.scene,
+        chapter: chapterAt(
+          this.script, this.script.scenes.findIndex((s) => s.id === data.scene), data.index,
+        ),
         index: data.index,
         savedAt: data.savedAt,
         preview: data.preview,
@@ -239,6 +246,8 @@ export class Runtime {
     this.abortRun()
 
     this.state.snapshot = structuredClone(save.snapshot)
+    // 章を持たない古いセーブと ?scene= は、シーンに入る直前の章を台本から補う
+    this.state.snapshot.chapter ??= chapterAt(this.script, sceneIdx - 1, Infinity)
     this.state.view.currentText = null
     this.state.view.visibleChars = 0
     this.backlog.clear()
@@ -359,10 +368,11 @@ export class Runtime {
         // 状態を先に更新してから待つ。UI は新しい背景を bgFadeMs 付きで描き始め、
         // コアはその時間だけ止まる。transitionend は見ない
         this.state.snapshot.bg = step.name
-        // リプレイで切り替えた背景は、復元した画面にフェードなしで出す
-        this.state.view.bgFadeMs = this.replaying ? 0 : step.fade
+        // リプレイで切り替えた背景は、復元した画面にフェードなしで出す。
+        // 章題の裏で切り替わる背景も見えないので、待たずに済ませる
+        this.state.view.bgFadeMs = this.replaying || this.state.view.chapterCard ? 0 : step.fade
         this.emit()
-        await this.perform(step.fade)
+        await this.perform(this.state.view.bgFadeMs)
         break
       case 'show': {
         // 配列は mutate しない。emit() は3層を浅くコピーするだけなので、
@@ -407,6 +417,18 @@ export class Runtime {
         await this.perform(FLASHBACK_FADE_MS)
         break
 
+      case 'chapter':
+        this.state.snapshot.chapter = step.title
+        // 章題は演出なので、リプレイでは出さずに今いる章だけを進める
+        if (!this.replaying) {
+          this.state.view.chapterCard = true
+          this.state.view.currentText = null
+        }
+        this.emit()
+        // 下ろすのは次の本文を出すとき。ここで下ろすと、続く @bg や @show の途中が見えてしまう
+        await this.perform(CHAPTER_MS)
+        break
+
       case 'bgm':
         // 同名の再指定では鳴らし直さない。曲頭に戻すとシーンをまたぐ持ち越しと噛み合わない
         if (this.state.snapshot.bgm !== step.name) {
@@ -441,6 +463,7 @@ export class Runtime {
     this.backlog.push({ speaker: step.speaker, body: step.body })
     this.state.view.backlog = this.backlog.entries()
     this.state.progress.index = step.i
+    this.state.view.chapterCard = false
     this.state.view.currentText = { speaker: step.speaker, body: step.body }
     this.state.view.visibleChars = 0
     this.state.view.measureFrom = 0

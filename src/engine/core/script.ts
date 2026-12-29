@@ -11,6 +11,7 @@ export type Step =
   | { t: 'wait'; ms: number }
   | { t: 'speed'; value: 'slow' | 'normal' }
   | { t: 'flashback'; on: boolean }
+  | { t: 'chapter'; title: string }
 
 export type Scene = {
   id: string

@@ -97,6 +97,11 @@ export function parse(source: string, file: string): ParseResult {
           protagonist = rest
           break
 
+        case 'chapter':
+          if (rest === '') throw new WnError(file, lineNo, '@chapter は章題が要る')
+          scene().steps.push({ t: 'chapter', title: rest })
+          break
+
         case 'bg':
           scene().steps.push({
             t: 'bg',

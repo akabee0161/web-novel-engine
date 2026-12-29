@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { resolve } from 'node:path'
+import { basename, resolve } from 'node:path'
 import { resolveAssetsDir } from './tools/wn-compile/config.ts'
 import { wnCompile } from './tools/wn-compile/index.ts'
 
@@ -17,9 +17,11 @@ export default defineConfig(() => {
   return {
     root,
     base: './',
+    // 作品ごとに分ける。共有すると、2作品の開発サーバを同時に立てたとき互いのキャッシュを消し合う
+    cacheDir: resolve(import.meta.dirname, 'node_modules/.vite', basename(root)),
     publicDir: assetsDir,
     build: {
-      outDir: resolve(import.meta.dirname, 'dist', novel),
+      outDir: resolve(import.meta.dirname, 'dist', basename(root)),
       emptyOutDir: true,
     },
     resolve: {

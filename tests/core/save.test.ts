@@ -68,7 +68,7 @@ describe('セーブの表現', () => {
     expect(save.index).toBe(2)
     // スナップショットは「シーンに入った瞬間」の値。@bg も @bgm もまだ実行されていない
     expect(save.snapshot).toEqual({
-      bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, vars: {},
+      bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, chapter: null, vars: {},
     })
   })
 

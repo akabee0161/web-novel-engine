@@ -12,10 +12,19 @@ export default defineConfig({
     baseURL: 'http://localhost:5199',
     viewport: { width: 1280, height: 720 },
   },
-  webServer: {
-    command: 'NOVEL=kieta-ippen npx vite --port 5199 --strictPort',
-    url: 'http://localhost:5199',
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'NOVEL=kieta-ippen npx vite --port 5199 --strictPort',
+      url: 'http://localhost:5199',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // 1作目に出てこない命令（@chapter）を確かめるための台本。作品ではないので novels/ に置かない
+      command: 'NOVEL=../tests/e2e/fixtures/two-chapters npx vite --port 5198 --strictPort',
+      url: 'http://localhost:5198',
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+  ],
 })

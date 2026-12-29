@@ -56,11 +56,13 @@ web-novel-engine/
 │   │   ├── audio.ts      Web Audio
 │   │   ├── storage.ts    差し替え可能なストレージ interface
 │   │   ├── settings.ts   読者設定と文字送りの実値
+│   │   ├── chapter.ts    章題の分け方と、位置から章を求める処理
 │   │   └── script.ts     コンパイル済み台本の型
 │   └── ui/               ← React。core を購読して描くだけ
 │       ├── boot.tsx      Runtime の組み立てと mount（作品から呼ばれる唯一の実体）
 │       ├── App.tsx       タイトルと本編の切替、UI の開閉
 │       ├── Stage.tsx     背景・立ち絵・回想オーバーレイ
+│       ├── Chapter.tsx   章題と、左上の今いる章
 │       ├── MessageBox.tsx ネームプレートと本文。ページ分割の測定
 │       ├── Title.tsx     タイトル画面。音声 unlock の起点
 │       ├── Backlog.tsx   読み返し
@@ -162,6 +164,7 @@ type EngineState = {
     sprites: Sprite[]
     speed: 'slow' | 'normal'
     flashback: boolean
+    chapter: string | null       // 今いる章
     vars: Record<string, unknown>
   }
   progress: { scene: string; index: number; pc: number }
@@ -173,6 +176,7 @@ type EngineState = {
     page: { current: number; total: number }
     fadeMs: number               // 進行中の演出の待ち時間。@bg / @wait / @flashback が書き換える
     bgFadeMs: number             // 今の背景のフェードの尺。@bg だけが書き換える
+    chapterCard: boolean         // 章題を画面いっぱいに出しているか
     backlog: BacklogEntry[]
   }
 }
