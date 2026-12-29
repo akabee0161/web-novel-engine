@@ -802,26 +802,52 @@ test('文字送りの最中に画面を回しても、次のクリック待ち�
   await expect(stage(page)).toHaveAttribute('data-phase', 'waiting')
 })
 
-test('長い本文の続きは、最後の1行を残して上へ流れる', async ({ page }) => {
-  await page.goto('/')
-  await page.addStyleTag({ content: '.wn-messagebox { font-size: 4cqw !important; }' })
-  // 1行が10文字ほどになる幅にして、2行ずつの枠で続きを出させる
-  await page.addStyleTag({ content: '.wn-body, .wn-measure { width: 40cqw; right: auto !important; }' })
+test('長い本文は文か読点の切れ目で分かれ、続きは読み終えた行を残して上へ流れる', async ({ page }) => {
+  await page.goto('/?scene=' + encodeURIComponent('廊下') + '&index=0')
+  // 1行が14文字ほど、2行の枠にして、続きを何度か出させる
+  await page.addStyleTag({ content: `
+    .wn-messagebox { font-size: 4cqw !important; }
+    .wn-body, .wn-measure { width: 58cqw; right: auto !important; }
+    .wn-body { height: 15cqw !important; }
+  ` })
   await page.getByRole('button', { name: 'はじめから' }).click()
   await page.waitForSelector('.wn-messagebox')
   await settle(page)
-  await expect(page.locator('.wn-page')).toHaveText(/1 \/ [2-9]/)
-  const box = (await body(page).boundingBox())!
-  const lineHeight = await cssPx(body(page), 'line-height')
+  const indicator = page.locator('.wn-page')
+  await expect(indicator).toHaveText(/1 \/ [2-9]/)
+  const total = Number((await indicator.textContent())!.split('/')[1])
 
-  await tap(page)
-  await settle(page)
-  await expect(page.locator('.wn-page')).toHaveText(/2 \/ /)
-  // 新しい文の1行目は、枠の2行目に来る（1行目には直前の行が残る）
-  await expect.poll(async () => {
-    const now = await pageText(page).evaluate((el) => el.getClientRects()[0].top + el.getClientRects()[0].height / 2)
-    return Math.floor((now - box.y) / lineHeight)
-  }).toBe(1)
+  const pages: string[] = []
+  for (let n = 1; ; n++) {
+    await expect(indicator).toHaveText(`${n} / ${total}`)
+    await settle(page)
+    pages.push((await pageText(page).textContent())!)
+    // 出した分は全部枠の中に見えていて、2ページ目からは読み終えた最後の行が一番上に残る
+    const seen = await page.evaluate(() => {
+      const box = document.querySelector('.wn-body')!.getBoundingClientRect()
+      const line = parseFloat(getComputedStyle(document.querySelector('.wn-body')!).lineHeight)
+      const mid = (r: DOMRect) => Math.floor((r.top + r.height / 2 - box.top) / line)
+      const now = [...document.querySelector('.wn-page-text')!.getClientRects()].map(mid)
+      const read = document.querySelector('.wn-roll')!.firstChild!
+      const range = document.createRange()
+      range.selectNodeContents(read)
+      const old = read instanceof Text ? [...range.getClientRects()].at(-1) : undefined
+      // 読み終えた行の中心が、枠の1行目の中心から何 px ずれているか
+      const shift = old ? old.top + old.height / 2 - (box.top + line / 2) : null
+      return { first: Math.min(...now), last: Math.max(...now), shift, rows: Math.floor(box.height / line) }
+    })
+    expect(seen.first).toBeGreaterThanOrEqual(0)
+    expect(seen.last).toBeLessThan(seen.rows)
+    if (n > 1) {
+      expect(seen.shift).not.toBeNull()
+      // 文字の高さの丸めで 1px 近くずれるので、その分は許す（1行は約 90px）
+      expect(Math.abs(seen.shift!)).toBeLessThan(3)
+    }
+    if (n === total) break
+    expect(pages.at(-1)).toMatch(/[。！？、][」』）]*$/)
+    await tapNext(page)
+  }
+  await expect(body(page)).toHaveText(pages.join(''))
 })
 
 test('長い本文の途中で枠の高さが変わっても、続きの位置は動かない', async ({ page }) => {
