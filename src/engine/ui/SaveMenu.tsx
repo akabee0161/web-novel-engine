@@ -33,7 +33,10 @@ export function SaveMenu({ mode, slots, saves, onPick, onClose }: Props) {
                 <span className="wn-slot-name">{SLOT_LABEL[slot] ?? `スロット ${slot}`}</span>
                 {meta ? (
                   <>
-                    <span className="wn-slot-where">{meta.scene}</span>
+                    <span className="wn-slot-where">
+                      {meta.chapter && <span className="wn-slot-chapter">{meta.chapter}</span>}
+                      <span className="wn-slot-scene">{meta.scene}</span>
+                    </span>
                     <span className="wn-slot-preview">{meta.preview.slice(0, 24)}</span>
                     <span className="wn-slot-time">
                       {new Date(meta.savedAt).toLocaleString('ja-JP')}

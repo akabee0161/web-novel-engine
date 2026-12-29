@@ -68,7 +68,7 @@ describe('セーブの表現', () => {
     expect(save.index).toBe(2)
     // スナップショットは「シーンに入った瞬間」の値。@bg も @bgm もまだ実行されていない
     expect(save.snapshot).toEqual({
-      bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, vars: {},
+      bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, chapter: null, vars: {},
     })
   })
 
@@ -245,6 +245,24 @@ describe('再生中のロード', () => {
     await new Promise((done) => setTimeout(done, 50))
     expect(r.getState().progress.scene).toBe('B')
     expect(r.getState().view.currentText?.body).toBe('四')
+  })
+
+  it('同じ Runtime で続けてロードしても、毎回セーブした場所に戻る', async () => {
+    const r = make()
+    void r.start()
+    await wait(r)
+    await step(r, 2)   // シーン A の i:2 を表示中
+    const save = r.makeSave()
+
+    for (let n = 1; n <= 3; n++) {
+      void r.load(structuredClone(save))
+      await vi.waitFor(() => {
+        expect(r.getState().view.phase).toBe('waiting')
+        expect(r.getState().view.currentText).not.toBeNull()
+      }, { timeout: 4000 })
+      expect(r.getState().view.currentText?.body, `${n}回目のロード`).toBe('三')
+      expect(r.getState().snapshot.sprites).toHaveLength(1)
+    }
   })
 })
 

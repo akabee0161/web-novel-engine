@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { Runtime } from '../core/runtime.ts'
 import { Backlog } from './Backlog.tsx'
+import { Bar, type Menu } from './Bar.tsx'
+import { Chapter } from './Chapter.tsx'
 import { MessageBox } from './MessageBox.tsx'
 import { SaveMenu } from './SaveMenu.tsx'
 import { Settings } from './Settings.tsx'
@@ -8,7 +10,10 @@ import { Stage } from './Stage.tsx'
 import { Title } from './Title.tsx'
 import { useEngine } from './useEngine.ts'
 
-type Ui = 'none' | 'backlog' | 'save' | 'load' | 'settings'
+type Ui = 'none' | Menu
+
+/** Ctrl をこれだけ押し続けたらスキップを始める */
+const CTRL_HOLD_MS = 200
 
 export function App({ runtime }: { runtime: Runtime }) {
   // 「タイトル画面か本編か」はエンジンの状態ではなく画面の状態なので useState でよい
@@ -61,6 +66,57 @@ export function App({ runtime }: { runtime: Runtime }) {
     })
   }
 
+  // 途中で押されたら、クリック待ちに着かせてから開く
+  const openMenu = (menu: Menu) => {
+    void runtime.settle().then(() => {
+      if (runtime.canOpenUi()) setUi(menu)
+    })
+  }
+
+  const onStageClick = () => {
+    // resume() は冪等なので、visibilitychange と両方走っても害はない
+    runtime.resumeAudio()
+    if (!started) return
+    if (state.view.phase === 'ended') {
+      runtime.returnToTitle()
+      setStarted(false)
+      return
+    }
+    // スキップを止めるクリックでは、本文を進めない
+    if (state.view.skipping) runtime.setSkipping(false)
+    else runtime.advance()
+  }
+
+  // Ctrl を押しているあいだスキップする。Ctrl+C などの一部として押されたときに
+  // 本文が飛ばないよう、少し押し続けられてから始め、他のキーが来たらやめる
+  const reading = started && ui === 'none'
+  useEffect(() => {
+    if (!reading) return
+    let timer = 0
+    let held = false
+    const release = () => {
+      clearTimeout(timer)
+      if (held) runtime.setSkipping(false)
+      held = false
+    }
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Control') { release(); return }
+      if (e.repeat || e.shiftKey || e.altKey || e.metaKey) return
+      clearTimeout(timer)
+      timer = window.setTimeout(() => { held = true; runtime.setSkipping(true) }, CTRL_HOLD_MS)
+    }
+    const onUp = (e: KeyboardEvent) => { if (e.key === 'Control') release() }
+    addEventListener('keydown', onDown)
+    addEventListener('keyup', onUp)
+    addEventListener('blur', release)
+    return () => {
+      release()
+      removeEventListener('keydown', onDown)
+      removeEventListener('keyup', onUp)
+      removeEventListener('blur', release)
+    }
+  }, [runtime, reading])
+
   // タブ復帰や画面ロック明けに AudioContext が suspended へ落ちる
   useEffect(() => {
     const onVisible = () => {
@@ -90,27 +146,25 @@ export function App({ runtime }: { runtime: Runtime }) {
       <div
         className="wn-stage"
         data-phase={state.view.phase}
-        // resume() は冪等なので、visibilitychange と両方走っても害はない
-        onClick={() => {
-          runtime.resumeAudio()
-          if (started) runtime.advance()
-        }}
+        onClick={onStageClick}
       >
         {started ? (
           <>
             <Stage runtime={runtime} state={state} />
             <div className="wn-msg-area">
-              <MessageBox runtime={runtime} state={state} />
+              <MessageBox runtime={runtime} state={state}>
+                {!state.view.endCard && (
+                  <Bar
+                    skipping={state.view.skipping}
+                    onSkip={() => runtime.setSkipping(!state.view.skipping)}
+                    onOpen={openMenu}
+                  />
+                )}
+              </MessageBox>
             </div>
-            {/* 演出中・文字送り中は導線ごと出さない。開ける条件はセーブ可能点と同じ */}
-            {ui === 'none' && runtime.canOpenUi() && (
-              <div className="wn-corner" onClick={(e) => e.stopPropagation()}>
-                <button className="wn-button" onClick={() => setUi('backlog')}>履歴</button>
-                <button className="wn-button" onClick={() => setUi('save')}>セーブ</button>
-                <button className="wn-button" onClick={() => setUi('load')}>ロード</button>
-                <button className="wn-button" onClick={() => setUi('settings')}>設定</button>
-              </div>
-            )}
+            <Chapter state={state} />
+            {/* 押すとステージのクリックとして届く。ボタンにするのは Enter でも戻れるようにするため */}
+            {state.view.endCard && <button className="wn-end" autoFocus>End</button>}
           </>
         ) : (
           <Title

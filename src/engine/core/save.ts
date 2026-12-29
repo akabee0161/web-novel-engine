@@ -14,6 +14,8 @@ export type SaveData = {
 export type SaveMeta = {
   slot: string
   scene: string
+  /** セーブした本文が属する章。台本に @chapter が無ければ null */
+  chapter: string | null
   index: number
   savedAt: number
   /** 一覧に出す本文の冒頭 */

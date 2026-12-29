@@ -54,9 +54,10 @@ describe('話者', () => {
     expect(texts[1]).toMatchObject({ speaker: null, body: '彼女は笑った。' })
   })
 
-  it('引数なしの > は話者を伏せる（話者なしと同じ扱い）', () => {
-    const r = parse('>\n「……」', 'test.wn')
-    expect(r.scenes[0].steps[0]).toMatchObject({ speaker: null })
+  it('引数なしの > は話者を伏せる（> が無い行とは別の値になる）', () => {
+    const r = parse('>\n「……」\n「……」', 'test.wn')
+    expect(r.scenes[0].steps[0]).toMatchObject({ speaker: '' })
+    expect(r.scenes[0].steps[1]).toMatchObject({ speaker: null })
   })
 })
 
@@ -104,6 +105,14 @@ describe('命令のパース', () => {
     expect(steps('@speed slow\nx')[0]).toEqual({ t: 'speed', value: 'slow' })
     expect(steps('@flashback on\nx')[0]).toEqual({ t: 'flashback', on: true })
     expect(steps('@flashback off\nx')[0]).toEqual({ t: 'flashback', on: false })
+  })
+
+  it('@chapter は空白を含む章題をそのまま取る', () => {
+    expect(steps('@chapter 第一章　棚の奥\nx')[0]).toEqual({ t: 'chapter', title: '第一章　棚の奥' })
+  })
+
+  it('@chapter に章題が無ければ落ちる', () => {
+    expect(() => parse('@chapter\nx', 'test.wn')).toThrow('test.wn:1: @chapter は章題が要る')
   })
 
   it('@title / @protagonist はメタに抜ける', () => {

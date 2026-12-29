@@ -5,7 +5,7 @@ describe('EngineState', () => {
   it('初期状態は何も表示していない waiting 前の状態', () => {
     const s = initialState('部室・放課後')
     expect(s.snapshot).toEqual({
-      bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, vars: {},
+      bg: null, bgm: null, sprites: [], speed: 'normal', flashback: false, chapter: null, vars: {},
     })
     expect(s.progress).toEqual({ scene: '部室・放課後', index: 0, pc: 0 })
     expect(s.view.phase).toBe('performing')
