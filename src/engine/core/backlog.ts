@@ -1,7 +1,7 @@
 import type { BacklogEntry } from './state.ts'
 
-/** 保持件数。実際に読んで足りなければ増やす */
-export const BACKLOG_LIMIT = 200
+/** 保持件数。1ブロック平均35字ほどで、約3万5千字ぶん */
+export const BACKLOG_LIMIT = 1000
 
 export class Backlog {
   private items: BacklogEntry[] = []

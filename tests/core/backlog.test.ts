@@ -5,8 +5,8 @@ import { DEFAULT_SETTINGS } from '../../src/engine/core/settings.ts'
 import type { CompiledScript } from '../../src/engine/core/script.ts'
 
 describe('リングバッファ', () => {
-  it('上限は 200', () => {
-    expect(BACKLOG_LIMIT).toBe(200)
+  it('上限は 1000', () => {
+    expect(BACKLOG_LIMIT).toBe(1000)
   })
 
   it('上限を超えると古いものから捨てる', () => {

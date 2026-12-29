@@ -98,7 +98,16 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   gap: calc(4 * var(--wn-u));
   background: #12141c;
 }
-.wn-title h1 { margin: 0; font-size: calc(6 * var(--wn-u)); font-weight: 600; letter-spacing: 0.1em; }
+.wn-title h1 {
+  margin: 0;
+  padding: 0 calc(3 * var(--wn-u));
+  font-size: calc(6 * var(--wn-u));
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-align: center;
+  /* 折り返すときに、最後の1文字だけを次の行へ落とさない */
+  text-wrap: balance;
+}
 .wn-title-buttons { display: flex; gap: calc(2 * var(--wn-u)); }
 .wn-button {
   padding: calc(1.4 * var(--wn-u)) calc(4 * var(--wn-u));
@@ -347,8 +356,11 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   /* 本文は枠の残り全部。幅は padding と同じ式のままなので .wn-measure とずれない */
   .wn-body { height: auto; flex: 1 1 auto; min-height: 0; }
 
-  /* 幅 390px に3つ並べると溢れる */
+  /* 横持ちの大きさのままだと、11文字ほどの題名でも1行に入らない */
+  .wn-title h1 { font-size: calc(4.2 * var(--wn-u)); }
+  /* 幅 390px に3つ並べても左右に余白が残る大きさにする */
   .wn-title-buttons { flex-wrap: wrap; justify-content: center; }
+  .wn-title-buttons .wn-button { padding-inline: calc(3 * var(--wn-u)); }
 
   .wn-panel { width: 92cqw; }
 

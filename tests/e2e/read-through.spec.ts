@@ -644,6 +644,41 @@ test('縦持ちは上下 50:50 に分割され、下は全部が本文枠にな�
   expect(await cssPx(page.locator('.wn-body'), 'height')).toBeGreaterThan(200)
 })
 
+test('縦持ちのタイトル画面は左右に余白があり、11文字の題名が1行に収まる', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const title = page.locator('.wn-title h1')
+  const lines = (text: string) =>
+    title.evaluate((el, t) => {
+      el.textContent = t
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return [...range.getClientRects()].map((r) => ({ left: r.left, right: r.right }))
+    }, text)
+
+  const one = await lines('港の時計が鳴るまで何時')
+  expect(one).toHaveLength(1)
+
+  // 1行に収まらない題名は、最後の1文字だけを落とさず、行の長さをそろえる
+  const two = await lines('港の時計が鳴るまでは帰らない')
+  expect(two).toHaveLength(2)
+  const width = (r: { left: number; right: number }) => r.right - r.left
+  expect(width(two[1])).toBeGreaterThan(width(two[0]) * 0.5)
+
+  const tops = new Set<number>()
+  for (const r of [...one, ...two]) {
+    expect(r.left).toBeGreaterThanOrEqual(16)
+    expect(r.right).toBeLessThanOrEqual(390 - 16)
+  }
+  for (const button of await page.locator('.wn-title-buttons button').all()) {
+    const box = (await button.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(16)
+    expect(box.x + box.width).toBeLessThanOrEqual(390 - 16)
+    tops.add(Math.round(box.y))
+  }
+  expect(tops.size).toBe(1)
+})
+
 test('縦持ちでも立ち絵は場面の 88% に収まる', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/?scene=' + encodeURIComponent('屋上前') + '&index=2')
