@@ -1,13 +1,19 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { Runtime } from '../core/runtime.ts'
 import type { EngineState } from '../core/state.ts'
-import { computePageBreaks } from './paginate.ts'
+import { computePageBreaks, linesPerScroll, visibleLines } from './paginate.ts'
 import { displayName } from './speaker.ts'
 
-type Props = { runtime: Runtime; state: EngineState }
+type Props = {
+  runtime: Runtime
+  state: EngineState
+  /** 枠の縁に載せるもの（操作ボタン） */
+  children?: ReactNode
+}
 
-export function MessageBox({ runtime, state }: Props) {
+export function MessageBox({ runtime, state, children }: Props) {
   const bodyRef = useRef<HTMLDivElement>(null)
+  const rollRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const text = state.view.currentText
 
@@ -30,22 +36,39 @@ export function MessageBox({ runtime, state }: Props) {
     runtime.setPageBreaks(computePageBreaks(host, rest, box.clientHeight))
   })
 
+  const { measureFrom, pageBreaks, page, scrollMs, visibleChars } = state.view
+  /** 測り直した位置から数えて何回流したか。測り直しの起点は枠の一番上に来る */
+  const scrolled = page.current - Math.max(0, pageBreaks.indexOf(measureFrom))
+
+  // 流す量は行数で決まるので、枠と行の高さが分かる描画後に当てる。
+  // 時間はコアが scrollMs で渡し、流れ終わるまで文字送りを始めない
+  useLayoutEffect(() => {
+    const roll = rollRef.current
+    const box = bodyRef.current
+    if (!roll || !box) return
+    const lines = scrolled * linesPerScroll(visibleLines(box, box.clientHeight))
+    roll.style.transition = scrollMs > 0 ? `transform ${scrollMs}ms ease-out` : 'none'
+    roll.style.transform = lines > 0 ? `translateY(calc(${-lines} * 1lh))` : 'none'
+  })
+
   if (!text) return null
 
   const name = displayName(text, runtime.script.protagonist)
-  const from = state.view.pageBreaks[state.view.page.current] ?? 0
+  const from = pageBreaks[page.current] ?? 0
 
   return (
     <div className="wn-messagebox">
       {name && <div className="wn-speaker">{name}</div>}
+      {children}
       <div className="wn-body" ref={bodyRef}>
-        {text.body.slice(from, state.view.visibleChars)}
+        <div className="wn-roll" ref={rollRef}>
+          {text.body.slice(measureFrom, from)}
+          <span className="wn-page-text">{text.body.slice(from, visibleChars)}</span>
+        </div>
       </div>
       {/* 測定専用。本文と同じ幅・フォント・行間を持ち、画面には出ない */}
       <div className="wn-measure" ref={measureRef} aria-hidden />
-      {state.view.page.total > 1 && (
-        <div className="wn-page">{state.view.page.current + 1} / {state.view.page.total}</div>
-      )}
+      {page.total > 1 && <div className="wn-page">{page.current + 1} / {page.total}</div>}
     </div>
   )
 }

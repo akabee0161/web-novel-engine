@@ -29,6 +29,15 @@ const FLASHBACK_FADE_MS = 600
 /** 章題を出しておく時間。前半 600ms は出てくるまでのフェードで、style.css の .wn-chapter-card と揃える */
 const CHAPTER_MS = 600 + 2500
 
+/** 枠に収まらない本文の続きを、上へ流して出す時間 */
+const SCROLL_MS = 500
+
+/** 終わりの画面が出てくるまでの時間。style.css の .wn-end と揃える */
+const END_MS = 1500
+
+/** スキップ中に1つの本文を見せる時間。0 にすると描画が追いつかず、進んでいることが見えない */
+const SKIP_MS = 60
+
 export class Runtime {
   readonly script: CompiledScript
   readonly novelId: string
@@ -46,6 +55,9 @@ export class Runtime {
   private settings: Settings
   /** 文字送りを打ち切って全文表示するためのフラグ */
   private skipTyping = false
+  /** 次のクリック待ちまで急いでいるか。`settle()` が立て、待ちに着いたら下りる */
+  private hurrying = false
+  private settleResolves: (() => void)[] = []
   /** 進行中の perform() の待ちを打ち切る。待っていないときは null */
   private performCancel: (() => void) | null = null
 
@@ -120,6 +132,59 @@ export class Runtime {
   /** バックログ・セーブ UI を開いてよいか。セーブ可能点とまったく同じ条件 */
   canOpenUi(): boolean {
     return this.state.view.phase === 'waiting'
+  }
+
+  /** 待ち時間を消費しない状態か */
+  private get fast(): boolean {
+    return this.replaying || this.hurrying || this.state.view.skipping
+  }
+
+  /**
+   * 次のクリック待ちまで急いで進める。操作ボタンは文字送りや演出の途中でも押せるが、
+   * 開けるのはクリック待ちの瞬間だけなので、押されたらここで待ちに着かせる。
+   * 終端に着いたときも解決するので、呼ぶ側は `canOpenUi()` を見直すこと。
+   */
+  settle(): Promise<void> {
+    this.setSkipping(false)
+    if (this.canOpenUi() || this.state.view.phase === 'ended') return Promise.resolve()
+    this.hurrying = true
+    this.cutWaits()
+    return new Promise<void>((resolve) => { this.settleResolves.push(resolve) })
+  }
+
+  private endHurry(): void {
+    this.hurrying = false
+    const resolves = this.settleResolves
+    this.settleResolves = []
+    for (const resolve of resolves) resolve()
+  }
+
+  /** 進行中の文字送りと演出の待ちを打ち切る。クリック待ちは解かない */
+  private cutWaits(): void {
+    this.skipTyping = true
+    const cancel = this.performCancel
+    this.performCancel = null
+    cancel?.()
+  }
+
+  /** スキップの入り切り。入れているあいだは既読・未読を問わず進み続ける */
+  setSkipping(on: boolean): void {
+    if (this.state.view.skipping === on) return
+    this.state.view.skipping = on
+    this.emit()
+    if (!on) return
+    this.cutWaits()
+    if (this.state.view.phase === 'waiting') this.advance()
+  }
+
+  /** 終わりの画面からタイトルへ戻る。もう一度 `start()` / `loadFrom()` できる状態にする */
+  returnToTitle(): void {
+    this.abortRun()
+    this.state = initialState(this.script.scenes[0]?.id ?? '')
+    this.sceneEntry = structuredClone(this.state.snapshot)
+    this.backlog.clear()
+    this.audio.syncBgm(null, FLASHBACK_FADE_MS)
+    this.emit()
   }
 
   canSave(): boolean {
@@ -327,6 +392,13 @@ export class Runtime {
         if (gen !== this.generation) return
       }
     }
+    // 終わりの画面は飛ばさずに見せる
+    this.endHurry()
+    this.state.view.skipping = false
+    this.state.view.endCard = true
+    this.emit()
+    await this.perform(END_MS)
+    if (gen !== this.generation) return
     this.state.view.phase = 'ended'
     this.emit()
   }
@@ -337,6 +409,7 @@ export class Runtime {
    */
   private abortRun(): void {
     this.generation++
+    this.endHurry()
     const click = this.clickResolve
     this.clickResolve = null
     click?.()
@@ -370,7 +443,7 @@ export class Runtime {
         this.state.snapshot.bg = step.name
         // リプレイで切り替えた背景は、復元した画面にフェードなしで出す。
         // 章題の裏で切り替わる背景も見えないので、待たずに済ませる
-        this.state.view.bgFadeMs = this.replaying || this.state.view.chapterCard ? 0 : step.fade
+        this.state.view.bgFadeMs = this.fast || this.state.view.chapterCard ? 0 : step.fade
         this.emit()
         await this.perform(this.state.view.bgFadeMs)
         break
@@ -419,8 +492,8 @@ export class Runtime {
 
       case 'chapter':
         this.state.snapshot.chapter = step.title
-        // 章題は演出なので、リプレイでは出さずに今いる章だけを進める
-        if (!this.replaying) {
+        // 章題は演出なので、リプレイとスキップでは出さずに今いる章だけを進める
+        if (!this.fast) {
           this.state.view.chapterCard = true
           this.state.view.currentText = null
         }
@@ -447,8 +520,9 @@ export class Runtime {
         break
 
       case 'se':
-        // SE は状態ではなく発火。snapshot に入らず、リプレイ中は鳴らさない
-        if (!this.replaying) this.audio.playSe(step.name)
+        // SE は状態ではなく発火。snapshot に入らず、リプレイ中は鳴らさない。
+        // スキップ中も、短い間にいくつも重なるので鳴らさない
+        if (!this.fast) this.audio.playSe(step.name)
         break
     }
   }
@@ -490,7 +564,11 @@ export class Runtime {
         if (gen !== this.generation) return
         const end = p + 1 < breaks.length ? breaks[p + 1] : step.body.length
         this.state.view.page = { current: head.length + p, total: head.length + breaks.length }
+        this.state.view.scrollMs = p > 0 && !this.fast ? SCROLL_MS : 0
         this.emit()
+        // 続きは前の行が上へ流れてから出す
+        await this.perform(this.state.view.scrollMs)
+        if (gen !== this.generation) return
         await this.type(step.body, breaks[p], end, resumed && p === 0)
         // ページ送り待ちもセーブ可能点。画面が静止して次のクリックを待つ点は最終ページと同じ
         await this.waitForClick()
@@ -515,7 +593,7 @@ export class Runtime {
    */
   private async type(body: string, from: number, to: number, instant = false): Promise<void> {
     const delay = charDelayMs(this.settings, this.state.snapshot.speed)
-    if (this.replaying || delay === 0 || instant) {
+    if (this.fast || delay === 0 || instant) {
       this.state.view.visibleChars = to
       this.emit()
       return
@@ -550,8 +628,14 @@ export class Runtime {
     // セーブ可能点として通知しないのは、この直後に割り直しが走るため
     if (this.repaginateRequested) return Promise.resolve()
     this.onSaveable?.()
+    this.endHurry()
     return new Promise<void>((resolve) => {
       this.clickResolve = resolve
+      if (!this.state.view.skipping) return
+      // 待っているあいだにスキップが切れたか、クリックで先に進んでいたら何もしない
+      setTimeout(() => {
+        if (this.state.view.skipping && this.clickResolve === resolve) this.advance()
+      }, SKIP_MS)
     })
   }
 
@@ -562,7 +646,7 @@ export class Runtime {
    * transitionend は使わない。発火が保証されず、描画を伴わないリプレイでも検知できないため。
    */
   protected perform(ms: number): Promise<void> {
-    if (this.replaying || ms <= 0) return Promise.resolve()
+    if (this.fast || ms <= 0) return Promise.resolve()
     this.state.view.phase = 'performing'
     this.state.view.fadeMs = ms
     this.emit()

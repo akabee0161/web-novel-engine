@@ -24,6 +24,7 @@ test('章題が出てから本編に移り、左上とセーブ一覧に章が�
   await expect(card(page)).toContainText('棚の奥')
   await expect(page.locator('.wn-messagebox')).toHaveCount(0)
   await expect(now(page)).toHaveCount(0)
+  await expect(page.locator('.wn-bar')).toHaveCount(0)
 
   // 放っておいても本編に移る
   await waitBody(page, '「よし。やりますか」')

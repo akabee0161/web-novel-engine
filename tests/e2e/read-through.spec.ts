@@ -19,6 +19,8 @@ const TOTAL_BLOCKS = 63
 const stage = (page: Page) => page.locator('.wn-stage')
 /** 表示中の本文。測定用の .wn-measure を掴まないよう、クラスで直接指す */
 const body = (page: Page) => page.locator('.wn-body')
+/** 今のページで新しく出た分だけ。続きを流したあとは、読み終えた行が .wn-body に残る */
+const pageText = (page: Page) => page.locator('.wn-page-text')
 const speaker = (page: Page) => page.locator('.wn-speaker')
 /** 手前に出ている背景レイヤ。data-bg に @bg の引数が入る */
 const bgLayer = (page: Page) => page.locator('.wn-bg-in')
@@ -49,8 +51,25 @@ async function startReading(page: Page) {
 
 /** 文字送り中なら打ち切り、クリック待ちか終端になるまで待つ */
 async function settle(page: Page) {
-  if ((await phase(page)) === 'typing') await tap(page)
+  // 見てから押すまでに文字送りが終わると、そのクリックで次の本文へ進んでしまう。
+  // 判定とクリックをページの中で同時に行う
+  await stage(page).evaluate((el: HTMLElement) => {
+    if (el.dataset.phase === 'typing') el.click()
+  })
   await expect(stage(page)).toHaveAttribute('data-phase', /waiting|ended/)
+}
+
+/**
+ * クリック待ちから次へ進め、クリックが効いて次に移ったことを確かめる。
+ * 数文字の本文は見に行く前に出きって再び waiting になるので、本文が替わったことでも認める
+ */
+async function tapNext(page: Page) {
+  const before = await body(page).textContent()
+  await tap(page)
+  await expect(async () => {
+    const moved = (await phase(page)) !== 'waiting' || (await body(page).textContent()) !== before
+    expect(moved).toBe(true)
+  }).toPass({ timeout: 5000 })
 }
 
 /** 回想の画面効果がかかっているか */
@@ -67,6 +86,8 @@ type Block = {
 
 /** 台本を終端まで読み進め、通過した本文ブロックを記録する */
 async function readAll(page: Page): Promise<Block[]> {
+  // 台本の @wait と @bg の尺だけで10秒を超える。遅いマシンでは既定の30秒に収まらない
+  test.setTimeout(60_000)
   const blocks: Block[] = []
   while (blocks.length < TOTAL_BLOCKS + 5) {
     await settle(page)
@@ -78,9 +99,7 @@ async function readAll(page: Page): Promise<Block[]> {
       sprites: await readSprites(page),
       flashback: await flashbackOn(page),
     })
-    await tap(page)
-    // クリックが効いて次に移ったことを確かめてから、次の周回に入る
-    await expect(async () => expect(await phase(page)).not.toBe('waiting')).toPass({ timeout: 5000 })
+    await tapNext(page)
   }
   return blocks
 }
@@ -266,8 +285,7 @@ async function readBlocks(page: Page, n: number) {
   for (let i = 0; i < n; i++) {
     await settle(page)
     if (i === n - 1) break
-    await tap(page)
-    await expect(async () => expect(await phase(page)).not.toBe('waiting')).toPass({ timeout: 5000 })
+    await tapNext(page)
   }
 }
 
@@ -294,15 +312,18 @@ test('既読はセーブ操作なしに記録され、リロードしても残�
 /** drafts/sample-short.wn の第1シーンの本文ブロック数 */
 const SCENE1_BLOCKS = 16
 
-test('バックログはクリック待ちのときだけ開き、シーンをまたいで遡れる', async ({ page }) => {
+test('バックログは演出の途中でも開け、シーンをまたいで遡れる', async ({ page }) => {
   const history = page.getByRole('button', { name: '履歴' })
 
   await page.goto('/')
   await page.getByRole('button', { name: 'はじめから' }).click()
 
-  // 冒頭の @bg のフェード中。演出中は導線ごと出さない
+  // 冒頭の @bg のフェード中でもボタンは出ている。押すと最初の本文を出し切ってから開く
   await expect(stage(page)).toHaveAttribute('data-phase', 'performing')
-  await expect(history).toHaveCount(0)
+  await expect(history).toBeVisible()
+  await history.click()
+  await expect(page.locator('.wn-backlog-item')).toHaveText([FIRST_BODY])
+  await page.getByRole('button', { name: '閉じる' }).click()
 
   // シーン境界をまたぐところまで読む
   const seen: string[] = []
@@ -310,8 +331,7 @@ test('バックログはクリック待ちのときだけ開き、シーンを�
     await settle(page)
     seen.push((await body(page).textContent()) ?? '')
     if (i === SCENE1_BLOCKS) break
-    await tap(page)
-    await expect(async () => expect(await phase(page)).not.toBe('waiting')).toPass({ timeout: 5000 })
+    await tapNext(page)
   }
   const current = seen.at(-1)!
 
@@ -348,8 +368,7 @@ test('セーブした画面が、リロードをまたいで「つづきから�
   // シーン境界をまたぐところまで読む。背景と立ち絵の持ち越しごと復元されることを見る
   for (let i = 0; i < SCENE1_BLOCKS; i++) {
     await settle(page)
-    await tap(page)
-    await expect(async () => expect(await phase(page)).not.toBe('waiting')).toPass({ timeout: 5000 })
+    await tapNext(page)
   }
   await settle(page)
 
@@ -474,7 +493,7 @@ test('枠に収まらない本文はページに分かれ、文字を落とさ�
   const pages: string[] = []
   for (;;) {
     await settle(page)
-    pages.push((await body(page).textContent()) ?? '')
+    pages.push((await pageText(page).textContent()) ?? '')
     const [current, total] = (await indicator.textContent())!.split('/').map((s) => Number(s))
     if (current === total) break
     await tap(page)
@@ -482,13 +501,15 @@ test('枠に収まらない本文はページに分かれ、文字を落とさ�
   }
 
   expect(pages.length).toBeGreaterThan(1)
+  // 続きは流して出すので、読み終えた行も枠に残っている
+  expect(await body(page).textContent()).toBe(FIRST_BODY)
   // ページの継ぎ目で文字が落ちても重複してもいけない
   expect(pages.join('')).toBe(FIRST_BODY)
 
   // 最終ページのクリックで次の本文に進む
   await tap(page)
   await settle(page)
-  expect(await body(page).textContent()).not.toBe(pages.at(-1))
+  expect(await pageText(page).textContent()).not.toBe(pages.at(-1))
 })
 
 test('開発用の ?scene=&index= で途中から始められる', async ({ page }) => {
@@ -668,7 +689,7 @@ test('本文の途中で画面を回すと、読んでいた位置からペー�
   await settle(page)
   await expect(indicator).toHaveText(/2 \/ \d+/)
   const [, totalBefore] = (await indicator.textContent())!.split('/').map(Number)
-  const before = (await body(page).textContent())!
+  const before = (await pageText(page).textContent())!
 
   // 横持ちに回す
   await page.setViewportSize({ width: 844, height: 390 })
@@ -683,7 +704,7 @@ test('本文の途中で画面を回すと、読んでいた位置からペー�
   // ページ番号は戻らない（通し番号のまま）
   await expect(indicator).toHaveText(/2 \/ \d+/)
   // 読んでいた位置が新しいページの先頭に来る。どちらかがもう一方の先頭一致になる
-  const after = (await body(page).textContent())!
+  const after = (await pageText(page).textContent())!
   expect(after.startsWith(before) || before.startsWith(after)).toBe(true)
 
   // 割り直しても本文は落ちない。最後まで送ると全文が揃う
@@ -694,7 +715,7 @@ test('本文の途中で画面を回すと、読んでいた位置からペー�
     await tap(page)
     await expect(indicator).toHaveText(`${current + 1} / ${total}`)
     await settle(page)
-    rest.push((await body(page).textContent())!)
+    rest.push((await pageText(page).textContent())!)
   }
   expect(FIRST_BODY.endsWith(rest.join(''))).toBe(true)
   // 空のページが出ないこと。読み終えた分を差し引かずに測ると、割り位置が本文の
@@ -744,4 +765,87 @@ test('文字送りの最中に画面を回しても、次のクリック待ち�
   // 読んでいたページの先頭は動かず、ページ番号も戻らない
   await expect(indicator).toHaveText(/1 \/ \d+/)
   await expect(stage(page)).toHaveAttribute('data-phase', 'waiting')
+})
+
+test('長い本文の続きは、最後の1行を残して上へ流れる', async ({ page }) => {
+  await page.goto('/')
+  await page.addStyleTag({ content: '.wn-messagebox { font-size: 4cqw !important; }' })
+  // 1行が10文字ほどになる幅にして、2行ずつの枠で続きを出させる
+  await page.addStyleTag({ content: '.wn-body, .wn-measure { width: 40cqw; right: auto !important; }' })
+  await page.getByRole('button', { name: 'はじめから' }).click()
+  await page.waitForSelector('.wn-messagebox')
+  await settle(page)
+  await expect(page.locator('.wn-page')).toHaveText(/1 \/ [2-9]/)
+  const box = (await body(page).boundingBox())!
+  const lineHeight = await cssPx(body(page), 'line-height')
+
+  await tap(page)
+  await settle(page)
+  await expect(page.locator('.wn-page')).toHaveText(/2 \/ /)
+  // 新しい文の1行目は、枠の2行目に来る（1行目には直前の行が残る）
+  await expect.poll(async () => {
+    const now = await pageText(page).evaluate((el) => el.getClientRects()[0].top + el.getClientRects()[0].height / 2)
+    return Math.floor((now - box.y) / lineHeight)
+  }).toBe(1)
+})
+
+for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test(`操作ボタンは文字送り中も枠の右上に出ていて、本文と名札に重ならない（${size.width}x${size.height}）`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await startReading(page)
+    await expect(stage(page)).toHaveAttribute('data-phase', 'typing')
+    const box = (await page.locator('.wn-messagebox').boundingBox())!
+    const text = (await body(page).boundingBox())!
+    for (const name of ['スキップ', '履歴', 'セーブ', 'ロード', '設定']) {
+      const button = (await page.getByRole('button', { name }).boundingBox())!
+      // 枠の上の縁にまたがり、枠の右半分に収まる
+      expect(button.y).toBeLessThan(box.y)
+      expect(button.y + button.height).toBeGreaterThan(box.y)
+      expect(button.y + button.height).toBeLessThanOrEqual(text.y + 0.5)
+      expect(button.x).toBeGreaterThan(size.width / 3)
+      expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
+      expect(button.width).toBeGreaterThanOrEqual(size.width < 900 ? 34 : 30)
+    }
+    // 名札が長くてもボタンの下に潜らない
+    while ((await speaker(page).count()) === 0) {
+      await settle(page)
+      await tap(page)
+      await page.waitForTimeout(200)
+    }
+    await speaker(page).evaluate((el) => { el.textContent = 'とても長い名前の登場人物'.repeat(4) })
+    const plate = (await speaker(page).boundingBox())!
+    const first = (await page.getByRole('button', { name: 'スキップ' }).boundingBox())!
+    expect(plate.x + plate.width).toBeLessThanOrEqual(first.x + 0.5)
+  })
+}
+
+test('Ctrl を押しているあいだスキップし、終わりの画面からタイトルに戻る', async ({ page }) => {
+  await startReading(page)
+  await page.keyboard.down('Control')
+  const skip = page.getByRole('button', { name: 'スキップ' })
+  await expect(skip).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.wn-backlog-item')).toHaveCount(0)
+  await page.waitForTimeout(600)
+  await page.keyboard.up('Control')
+  await expect(skip).toHaveAttribute('aria-pressed', 'false')
+  await settle(page)
+  const stopped = await body(page).textContent()
+  await page.waitForTimeout(300)
+  await expect(body(page)).toHaveText(stopped!)
+
+  // ボタンは1回押すと進み続け、画面を押すと止まる
+  await skip.click()
+  await expect(skip).toHaveAttribute('aria-pressed', 'true')
+  await tap(page)
+  await expect(skip).toHaveAttribute('aria-pressed', 'false')
+
+  await skip.click()
+  await expect(page.locator('.wn-end')).toHaveText('End', { timeout: 20_000 })
+  await expect(stage(page)).toHaveAttribute('data-phase', 'ended')
+  await expect(skip).toHaveCount(0)
+  await tap(page)
+  await expect(page.locator('.wn-title')).toBeVisible()
+  await page.getByRole('button', { name: 'はじめから' }).click()
+  await settle(page)
+  await expect(body(page)).toHaveText(FIRST_BODY)
 })

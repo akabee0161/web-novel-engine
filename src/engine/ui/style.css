@@ -21,6 +21,8 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
      縦持ちだけメディアクエリで倍率を差し替えるので、係数は1箇所も書き換えなくてよい。
      場面（.wn-scene）の内側では使わないこと。コンテナが変わり基準がずれる */
   --wn-u: 1cqw;
+  /* 操作ボタン1つの幅。名札の最大幅もこれで決まる */
+  --wn-bar-button: calc(5.4 * var(--wn-u));
   container-type: size;
   overflow: hidden;
   user-select: none;
@@ -142,29 +144,62 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
 .wn-speaker {
   position: absolute;
   top: calc(-3.4 * var(--wn-u)); left: calc(2 * var(--wn-u));
+  /* 右上の .wn-bar に潜らない幅で切る（右端の余白・ボタン5個・自分の左端） */
+  max-width: calc(100% - 5 * var(--wn-bar-button) - 5 * var(--wn-u));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   padding: calc(0.5 * var(--wn-u)) calc(2 * var(--wn-u));
   font-size: calc(2.2 * var(--wn-u));
   background: rgba(8, 10, 16, 0.92);
   border-radius: calc(0.7 * var(--wn-u));
 }
 
-/* クリック待ちのときだけ出る操作ボタン群 */
-.wn-corner {
+/* 本文枠の右上の縁に並ぶ操作ボタン。左上の名札と同じ高さ・同じ地色で揃える。
+   下端は本文（枠の内側 3u）に届かないこと */
+.wn-bar {
   position: absolute;
-  top: calc(2 * var(--wn-u)); right: calc(2 * var(--wn-u));
+  right: calc(2 * var(--wn-u)); bottom: calc(100% - 1.45 * var(--wn-u));
+  height: calc(4.85 * var(--wn-u));
   display: flex;
-  gap: calc(1 * var(--wn-u));
+  overflow: hidden;
+  background: rgba(8, 10, 16, 0.92);
+  border-radius: calc(0.7 * var(--wn-u));
 }
-.wn-corner .wn-button {
-  font-size: calc(1.8 * var(--wn-u));
-  padding: calc(0.8 * var(--wn-u)) calc(2 * var(--wn-u));
+.wn-bar button {
+  display: grid;
+  place-items: center;
+  width: var(--wn-bar-button);
+  height: 100%;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.wn-bar button:hover { opacity: 1; }
+.wn-bar button[aria-pressed="true"] { color: #111; background: #f2f2f2; opacity: 1; }
+.wn-bar svg { width: max(17px, calc(2.2 * var(--wn-u))); height: auto; }
+
+/* 終わりの画面。1500ms は runtime.ts の END_MS と同じ値なので、変えるときは両方直す */
+.wn-end {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  font-size: calc(5 * var(--wn-u));
+  letter-spacing: 0.12em;
+  text-indent: 0.12em;
+  animation: wn-card-in 1500ms linear;
 }
 
-/* 今いる章。右上の .wn-corner に重ならない幅で切る */
+/* 今いる章 */
 .wn-chapter-now {
   position: absolute;
   top: calc(2.8 * var(--wn-u)); left: calc(2.4 * var(--wn-u));
-  max-width: 34cqw;
+  max-width: 90cqw;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -176,7 +211,7 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
 
 /* 章題。出しておく時間は runtime.ts の CHAPTER_MS が持つ。
    600ms はその前半と同じ値なので、変えるときは両方直す */
-@keyframes wn-chapter-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wn-card-in { from { opacity: 0; } to { opacity: 1; } }
 .wn-chapter-card {
   position: absolute;
   inset: 0;
@@ -196,7 +231,7 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   opacity: 1;
   visibility: visible;
   transition: none;
-  animation: wn-chapter-in 600ms linear;
+  animation: wn-card-in 600ms linear;
 }
 /* 字間は最後の文字の後ろにも付くので、同じだけ字下げして中央に揃える */
 .wn-chapter-label { font-size: calc(2.4 * var(--wn-u)); letter-spacing: 0.3em; text-indent: 0.3em; opacity: 0.75; }
@@ -278,6 +313,7 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
     /* 倍率だけを差し替える。係数（2.6 / 2.2 / 1.9 …）は横持ちと共有したまま。
        1.7 は「同じ端末を横持ちにしたときの文字サイズに揃う」値 */
     --wn-u: 1.7cqw;
+    --wn-bar-button: 40px;
     width: 100vw;
     height: 100dvh;
     display: flex;
@@ -294,8 +330,8 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
     left: auto; right: auto; bottom: auto;
     flex: 1 1 auto;
     min-height: 0;
-    /* 上の余白は話者名（top: -3.4u）が場面に食い込まない大きさにする */
-    margin: calc(4.5 * var(--wn-u)) calc(3 * var(--wn-u)) calc(3 * var(--wn-u));
+    /* 上の余白は話者名（top: -3.4u）と操作ボタン（高さ 44px）が場面に食い込まない大きさにする */
+    margin: max(calc(4.5 * var(--wn-u)), 40px) calc(3 * var(--wn-u)) calc(3 * var(--wn-u));
     display: flex;
     flex-direction: column;
   }
@@ -318,9 +354,7 @@ html, body { height: 100%; margin: 0; background: #000; overflow: hidden; }
   /* 指で押せる大きさを確保する。文字サイズの係数では 44px に届かない */
   .wn-button, .wn-choice, .wn-slot { min-height: 44px; }
 
-  /* 左上に章が並ぶので、ボタンの左右を詰めて幅を空ける。
-     縦の位置は 44px のボタンの中央に合わせる */
-  .wn-corner .wn-button { padding-left: calc(1.6 * var(--wn-u)); padding-right: calc(1.6 * var(--wn-u)); }
-  .wn-chapter-now { top: calc(2 * var(--wn-u) + 14px); max-width: 36cqw; }
+  .wn-bar { height: 44px; }
+  .wn-bar svg { width: 20px; }
   .wn-chapter-name { font-size: calc(4.2 * var(--wn-u)); }
 }

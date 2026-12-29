@@ -53,7 +53,8 @@ describe('進行', () => {
     void r.start()
     await vi.waitFor(() => expect(r.getState().view.phase).toBe('waiting'))
     r.advance()
-    await vi.waitFor(() => expect(r.getState().view.phase).toBe('ended'))
+    // 終わりの画面が出きってから ended になる
+    await vi.waitFor(() => expect(r.getState().view.phase).toBe('ended'), { timeout: 3000 })
   })
 
   it('waiting でない間の advance は無視される', async () => {

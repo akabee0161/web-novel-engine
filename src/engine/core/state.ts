@@ -46,6 +46,12 @@ export type EngineState = {
     bgFadeMs: number
     /** 章題を画面いっぱいに出しているか。@chapter で立ち、次の本文を出すときに下りる */
     chapterCard: boolean
+    /** 終わりの画面を出しているか */
+    endCard: boolean
+    /** スキップ中か */
+    skipping: boolean
+    /** 長い本文の続きを上へ流す時間。UI はこの値で動かす。0 なら流さずに替える */
+    scrollMs: number
     backlog: BacklogEntry[]
   }
 }
@@ -68,6 +74,9 @@ export function initialState(sceneId: string): EngineState {
       fadeMs: 0,
       bgFadeMs: 0,
       chapterCard: false,
+      endCard: false,
+      skipping: false,
+      scrollMs: 0,
       backlog: [],
     },
   }

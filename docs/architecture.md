@@ -63,6 +63,7 @@ web-novel-engine/
 │       ├── App.tsx       タイトルと本編の切替、UI の開閉
 │       ├── Stage.tsx     背景・立ち絵・回想オーバーレイ
 │       ├── Chapter.tsx   章題と、左上の今いる章
+│       ├── Bar.tsx       本文枠の右上に並ぶ操作ボタン
 │       ├── MessageBox.tsx ネームプレートと本文。ページ分割の測定
 │       ├── Title.tsx     タイトル画面。音声 unlock の起点
 │       ├── Backlog.tsx   読み返し
@@ -177,6 +178,9 @@ type EngineState = {
     fadeMs: number               // 進行中の演出の待ち時間。@bg / @wait / @flashback が書き換える
     bgFadeMs: number             // 今の背景のフェードの尺。@bg だけが書き換える
     chapterCard: boolean         // 章題を画面いっぱいに出しているか
+    endCard: boolean             // 終わりの画面を出しているか
+    skipping: boolean            // スキップ中か
+    scrollMs: number             // 長い本文の続きを上へ流す時間
     backlog: BacklogEntry[]
   }
 }
@@ -235,6 +239,10 @@ UI 側は本文の内容ではなく `runtime.isWaitingForPageBreaks()` で駆�
 そのため画面サイズの変更は**次の本文ブロックから**反映される
 （[2026-08-09 の決定](decisions/2026-08-09-implementation-decisions.md) 3）。
 
+続きのページは直前の1行を残して上へ流すので、2ページ目からは1行少なく測る。
+測る側（`paginate.ts`）と流す側（`MessageBox.tsx`）は、同じ `linesPerScroll()` を使うこと。
+食い違うと、出したばかりの行が枠の外に出る。
+
 ## 演出時間はコアが持ち、CSS に渡す
 
 ```ts
@@ -275,6 +283,17 @@ case 'bg':
 
 加えて `exec` の先頭に、目的の連番に着いたらリプレイを終える判定が1つある。
 そこで `audio.syncBgm()` を1度だけ呼び、実際の再生を状態に合わせる。
+
+### 待たずに進む理由は3つある
+
+| 理由 | 立つとき | 下りるとき |
+|---|---|---|
+| `replaying` | ロード | 復元位置の本文に着いたとき |
+| `hurrying` | `settle()`。演出の途中で操作ボタンが押された | 次のクリック待ちに着いたとき |
+| `view.skipping` | `setSkipping(true)` | `setSkipping(false)`、終わりの画面 |
+
+`perform` と `type` は、このどれかが立っていれば待たない（`fast`）。
+リプレイと違い、後の2つはページの測定とクリック待ちを素通りしない。
 
 ### ロードは走っている再生を打ち切る
 
