@@ -46,6 +46,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 インストールを止めない。古い Node で動かすと実行時に落ちる。
 
 ```bash
+npm ci                            # 最初に1回
 NOVEL=kieta-ippen npm run dev     # 開発サーバ（NOVEL は必須）
 NOVEL=kieta-ippen npm run build   # dist/kieta-ippen/ に出力
 npm run build:all                 # 全作品を再ビルド
@@ -54,8 +55,13 @@ npm test          # Vitest。jsdom なし
 npm run test:e2e  # Playwright。dev サーバは自動で立つ
 npm run lint
 npm run typecheck
-npm run gen:assets  # 1作目のダミー素材を再生成する
+
+npm run scaffold:novel -- kieta-ippen <作品ID>        # 作品の雛形を作る（script.wn は含まない）
+npm run wn:validate -- novels/<作品ID>/script.wn      # 台本の構文だけを見る。素材は見ない
+npm run gen:assets -- <作品ID>                        # 台本が使う素材のうち、無いものをダミーで作る
 ```
+
+原稿から台本を作るのは `/novel-to-wn` スキル。全体の流れは README の「原稿から作品を作る」。
 
 **拡張子と置き場所で走らせる側が決まる。** `tests/**/*.test.ts` は Vitest、
 `tests/e2e/**` は Playwright。`vitest.config.ts` が `tests/e2e/**` を除外しているため、

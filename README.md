@@ -46,7 +46,11 @@ IndexedDB への差し替え、台本の複数ファイル分割、エンジン�
 
 ### 動かす
 
-**Node 22 以上。**
+**Node 22 以上。** 最初に1回、依存パッケージを入れる。
+
+```bash
+npm ci
+```
 
 ```bash
 NOVEL=kieta-ippen npm run dev     # 開発サーバ（NOVEL は必須）
@@ -56,6 +60,34 @@ npm run build:all                 # 全作品を再ビルド
 npm run typecheck && npm run lint && npm test   # コードを変えたら通す
 npm run test:e2e                                # DOM に関わる変更のとき
 ```
+
+### 原稿から作品を作る
+
+章ごとの原稿（テキスト）から、ブラウザで読める作品にするまでの流れ。原稿は
+[ai-writing](https://github.com/akabee0161/ai-writing) で書いたものでも、手で書いたものでもよい。
+
+1. **台本に変換する。** Claude Code で `/novel-to-wn <原稿のファイルかフォルダ> <作品ID>` を呼ぶ。
+   `novels/<作品ID>/` と `script.wn` ができ、用意する素材の一覧が報告される
+2. **台本を直す。** `# TODO:` の問いに答え、演出を整える（[記法](docs/script-syntax.md)）。
+   直したら構文を確かめる
+
+   ```bash
+   npm run wn:validate -- novels/<作品ID>/script.wn
+   ```
+
+3. **素材を置く。** `novels/<作品ID>/public/{bg,chara,bgm,se}/` に、台本に書いた名前で置く。
+   本物が揃う前に動かしたいときは、足りない分だけダミーを作れる
+
+   ```bash
+   npm run gen:assets -- <作品ID>
+   ```
+
+   本物を置くときは、同じ名前のダミーを消す（1つの名前に置くファイルは1つだけ）
+4. **読む。** `NOVEL=<作品ID> npm run dev` で開き、`NOVEL=<作品ID> npm run build` で
+   `dist/<作品ID>/` に出力する。素材が足りないと、足りないものがすべてエラーに出る
+
+台本を自分で書くときは、1の代わりに `npm run scaffold:novel -- kieta-ippen <作品ID>` で雛形を作り、
+`novels/<作品ID>/script.wn` を書く。
 
 ### 技術スタック
 
