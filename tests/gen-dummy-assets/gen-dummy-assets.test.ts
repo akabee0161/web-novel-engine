@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -48,6 +48,36 @@ describe('genDummyAssets', () => {
     expect(r.created).toEqual(['bg/廊下.svg'])
     expect(existsSync(join(dir, 'public/bg/部室.svg'))).toBe(false)
     expect(readFileSync(join(dir, 'public/bg/部室.webp'), 'utf8')).toBe('本物')
+  })
+
+  it('リンクで置いた素材の原本を上書きしない', () => {
+    const dir = novel('@bg room\n本文')
+    const original = join(dir, 'original.svg')
+    mkdirSync(join(dir, 'public/bg'), { recursive: true })
+    writeFileSync(original, '原本')
+    symlinkSync(original, join(dir, 'public/bg/room.svg'))
+    expect(genDummyAssets(dir).created).toEqual([])
+    expect(readFileSync(original, 'utf8')).toBe('原本')
+  })
+
+  it('リンク切れがあれば止まり、リンクの先にも他の素材にも何も作らない', () => {
+    const dir = novel('@bg 部室\n@bg room\n本文')
+    const original = join(dir, 'original.svg')
+    mkdirSync(join(dir, 'public/bg'), { recursive: true })
+    symlinkSync(original, join(dir, 'public/bg/room.svg'))
+    expect(() => genDummyAssets(dir)).toThrow('リンクの先が見つからない')
+    expect(existsSync(original)).toBe(false)
+    expect(existsSync(join(dir, 'public/bg/部室.svg'))).toBe(false)
+  })
+
+  it('表情名に _ が入っても、人物名と表情名を取り違えない', () => {
+    const dir = novel('@show mika very_happy\n@show mika normal\n本文')
+    genDummyAssets(dir)
+    const svg = (name: string) => readFileSync(join(dir, `public/chara/${name}.svg`), 'utf8')
+    expect(svg('mika_very_happy')).toContain('>mika<')
+    expect(svg('mika_very_happy')).toContain('>very_happy<')
+    const color = (s: string) => s.match(/hsl\([^)]*\)/)?.[0]
+    expect(color(svg('mika_very_happy'))).toBe(color(svg('mika_normal')))
   })
 
   it('novel.config.json の assetsDir に作る', () => {

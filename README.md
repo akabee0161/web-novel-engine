@@ -46,7 +46,7 @@ IndexedDB への差し替え、台本の複数ファイル分割、エンジン�
 
 ### 動かす
 
-**Node 22 以上。** 最初に1回、依存パッケージを入れる。
+**Node 22.18 以上。** 最初に1回、依存パッケージを入れる。
 
 ```bash
 npm ci
@@ -75,7 +75,10 @@ npm run test:e2e                                # DOM に関わる変更のと�
    npm run wn:validate -- novels/<作品ID>/script.wn
    ```
 
-3. **素材を置く。** `novels/<作品ID>/public/{bg,chara,bgm,se}/` に、台本に書いた名前で置く。
+3. **素材を置く。** 台本に書いた名前で、素材ディレクトリの `bg`・`chara`・`bgm`・`se` に置く。
+   素材ディレクトリは、既定では `novels/<作品ID>/public/`。本物の素材はリポジトリの外に置き、
+   `novels/<作品ID>/novel.config.json` に `{ "assetsDir": "<その場所>" }` と書いて指す
+   （[素材の置き場所](docs/architecture.md#素材の置き場所)）。
    本物が揃う前に動かしたいときは、足りない分だけダミーを作れる
 
    ```bash
@@ -84,7 +87,9 @@ npm run test:e2e                                # DOM に関わる変更のと�
 
    本物を置くときは、同じ名前のダミーを消す（1つの名前に置くファイルは1つだけ）
 4. **読む。** `NOVEL=<作品ID> npm run dev` で開き、`NOVEL=<作品ID> npm run build` で
-   `dist/<作品ID>/` に出力する。素材が足りないと、足りないものがすべてエラーに出る
+   `dist/<作品ID>/` に出力する。素材が足りないと、足りないものがまとめてエラーに出る。
+   ただし、表情を省いた `@show mika` の画像（`mika_normal`）は無くてもエラーにならないので、
+   1で報告された素材の一覧でも確かめる（`gen:assets` はこの分のダミーも作る）
 
 台本を自分で書くときは、1の代わりに `npm run scaffold:novel -- kieta-ippen <作品ID>` で雛形を作り、
 `novels/<作品ID>/script.wn` を書く。

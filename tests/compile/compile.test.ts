@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -82,6 +82,14 @@ describe('素材の解決', () => {
     expect(() => compile(source, 'test.wn', pub)).toThrow(
       'test.wn:1: 素材が見つからない（4件）:\n  bg/missing\n  chara/mika_smile\n  bgm/daily\n  se/door',
     )
+  })
+
+  it('リンクで置いた素材も見つかる。リンク切れは無いものとして扱う', () => {
+    const dir = fixturePublic()
+    symlinkSync(join(dir, 'bg', 'rain.svg'), join(dir, 'bg', 'linked.svg'))
+    symlinkSync(join(dir, 'nai.svg'), join(dir, 'bg', 'broken.svg'))
+    expect(compile('@bg linked\n本文', 'test.wn', dir).assets['bg/linked']).toBe('bg/linked.svg')
+    expect(() => compile('@bg broken\n本文', 'test.wn', dir)).toThrow('素材が見つからない: bg/broken')
   })
 
   it('.gitkeep などの隠しファイルは素材の表に入らない', () => {

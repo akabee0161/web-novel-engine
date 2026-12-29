@@ -9,16 +9,20 @@ export type AssetRef = {
    * ビルドの存在チェックは true だけを見る（docs/architecture.md の「素材の解決」）
    */
   explicit: boolean
+  /** 立ち絵のとき。どちらの名前にも `_` を使えるため、key からは取り出せない */
+  chara?: { id: string; expr: string }
 }
 
 /** 台本が使う素材を、出てきた順に重複を除いて集める */
 export function collectAssetRefs(scenes: { steps: RawStep[] }[]): AssetRef[] {
   const refs = new Map<string, AssetRef>()
-  const add = (key: string, explicit: boolean) => {
-    const known = refs.get(key)
-    if (!known) refs.set(key, { key, explicit })
-    else if (explicit) known.explicit = true
+  const add = (ref: AssetRef) => {
+    const known = refs.get(ref.key)
+    if (!known) refs.set(ref.key, ref)
+    else if (ref.explicit) known.explicit = true
   }
+  const addChara = (id: string, expr: string, explicit: boolean) =>
+    add({ key: `chara/${id}_${expr}`, explicit, chara: { id, expr } })
 
   // 立ち絵はシーンをまたいで残るので、作品全体を通して追う
   const shown = new Set<string>()
@@ -28,11 +32,11 @@ export function collectAssetRefs(scenes: { steps: RawStep[] }[]): AssetRef[] {
         case 'bg':
         case 'bgm':
         case 'se':
-          add(`${step.t}/${step.name}`, true)
+          add({ key: `${step.t}/${step.name}`, explicit: true })
           break
         case 'show':
-          if (step.expr) add(`chara/${step.id}_${step.expr}`, true)
-          else if (!shown.has(step.id)) add(`chara/${step.id}_normal`, false)
+          if (step.expr) addChara(step.id, step.expr, true)
+          else if (!shown.has(step.id)) addChara(step.id, 'normal', false)
           shown.add(step.id)
           break
         case 'hide':

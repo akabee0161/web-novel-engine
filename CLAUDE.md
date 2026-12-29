@@ -41,7 +41,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## コマンド
 
-**Node 22 以上。** `vite.config.ts` / `vitest.config.ts` が `import.meta.dirname` を使う。
+**Node 22.18 以上。** `tools/` の道具を `node` で直接 `.ts` のまま動かすため（22.17 までは起動しない）。
+`vite.config.ts` / `vitest.config.ts` は `import.meta.dirname` も使う。
 `package.json` の `engines` に書いてあるが、npm は既定では警告（EBADENGINE）を出すだけで
 インストールを止めない。古い Node で動かすと実行時に落ちる。
 

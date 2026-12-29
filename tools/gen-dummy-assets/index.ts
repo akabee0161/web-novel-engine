@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { scanAssets } from '../wn-compile/assets.ts'
 import { resolveAssetsDir } from '../wn-compile/config.ts'
 import { parse } from '../wn-compile/parse.ts'
-import { collectAssetRefs } from '../wn-compile/refs.ts'
+import { collectAssetRefs, type AssetRef } from '../wn-compile/refs.ts'
 
 /**
  * 台本が使う素材のうち、まだ無いものだけをダミーで作る。
@@ -18,43 +18,42 @@ export function genDummyAssets(novelDir: string): { assetsDir: string; created: 
 
   const assetsDir = resolveAssetsDir(novelDir)
   const existing = scanAssets(assetsDir)
-  const keys = collectAssetRefs(parse(readFileSync(script, 'utf8'), script).scenes)
-    .map((ref) => ref.key)
-    .filter((key) => !(key in existing))
+  const files = collectAssetRefs(parse(readFileSync(script, 'utf8'), script).scenes)
+    .filter((ref) => !(ref.key in existing))
+    .map((ref) => {
+      const name = ref.key.slice(ref.key.indexOf('/') + 1)
+      if (/[/\\]/.test(name) || name.startsWith('.')) throw new Error(`素材名に使えない文字: ${ref.key}`)
+      const { ext, data } = dummy(ref, name)
+      return { file: `${ref.key}${ext}`, data }
+    })
 
   // 書き始める前に全部調べる。途中で止まって半端に残さないため
-  for (const key of keys) {
-    const name = key.slice(key.indexOf('/') + 1)
-    if (/[/\\]/.test(name) || name.startsWith('.')) throw new Error(`素材名に使えない文字: ${key}`)
+  for (const { file } of files) {
+    const path = join(assetsDir, file)
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new Error(`リンクの先が見つからない: ${path}`)
+    }
   }
 
-  const created = keys.map((key) => {
-    const { ext, data } = dummy(key)
-    const file = `${key}${ext}`
-    mkdirSync(dirname(join(assetsDir, file)), { recursive: true })
-    writeFileSync(join(assetsDir, file), data)
-    return file
-  })
-  return { assetsDir, created }
+  for (const { file, data } of files) {
+    const path = join(assetsDir, file)
+    mkdirSync(dirname(path), { recursive: true })
+    // wx: 同じ名前のものがあれば書かずに落とす。素材の原本を壊さないため
+    writeFileSync(path, data, { flag: 'wx' })
+  }
+  return { assetsDir, created: files.map(({ file }) => file) }
 }
 
-function dummy(key: string): { ext: string; data: string | Buffer } {
-  const [kind, name] = [key.slice(0, key.indexOf('/')), key.slice(key.indexOf('/') + 1)]
-  const n = hashOf(name)
-  switch (kind) {
-    case 'bg':
-      return { ext: '.svg', data: bgSvg(`hsl(${n % 360} 30% 60%)`, name) }
-    case 'chara': {
-      // 同じ人物は表情が違っても同じ色にする
-      const cut = name.lastIndexOf('_')
-      const id = name.slice(0, cut)
-      return { ext: '.svg', data: charaSvg(`hsl(${hashOf(id) % 360} 50% 65%)`, id, name.slice(cut + 1)) }
-    }
-    case 'bgm':
-      return { ext: '.wav', data: wav(200 + (n % 200), 4) }
-    default:
-      return { ext: '.wav', data: wav(400 + (n % 800), 0.25) }
+function dummy(ref: AssetRef, name: string): { ext: string; data: string | Buffer } {
+  // 同じ人物は表情が違っても同じ色にする
+  if (ref.chara) {
+    const { id, expr } = ref.chara
+    return { ext: '.svg', data: charaSvg(`hsl(${hashOf(id) % 360} 50% 65%)`, id, expr) }
   }
+  const n = hashOf(name)
+  if (ref.key.startsWith('bg/')) return { ext: '.svg', data: bgSvg(`hsl(${n % 360} 30% 60%)`, name) }
+  if (ref.key.startsWith('bgm/')) return { ext: '.wav', data: wav(200 + (n % 200), 4) }
+  return { ext: '.wav', data: wav(400 + (n % 800), 0.25) }
 }
 
 /** 名前から決まる数。作り直しても同じ色と音になる */
