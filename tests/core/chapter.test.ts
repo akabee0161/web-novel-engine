@@ -102,4 +102,24 @@ describe('@chapter の再生', () => {
     // シーン B の入口は第一章だが、保存した本文は第二章に入った後
     expect(r.listSaves()[0]).toMatchObject({ scene: 'B', chapter: '第二章　名前' })
   })
+
+  it('セーブ後に台本が短くなっていたら、ロードで開く本文の章が一覧に出る', async () => {
+    const body = (i: number): Step => ({ t: 'text', i, h: `s${i}`, speaker: null, body: `文${i}` })
+    const storage = memoryStorage()
+    const open = (steps: Step[]) => new Runtime({
+      script: { title: 't', protagonist: null, assets: {}, scenes: [{ id: 'A', steps }] },
+      novelId: 'n', baseUrl: 'https://x.test/', storage,
+    })
+    const head: Step[] = [{ t: 'chapter', title: '一章' }, body(0), { t: 'chapter', title: '二章' }]
+    const long = open([...head, body(1)])
+    void long.load({ scene: 'A', index: 1, snapshot: long.getState().snapshot })
+    await waitBody(long, '文1')
+    long.saveTo('1')
+
+    const short = open(head)
+    expect(short.listSaves()[0].chapter).toBe('一章')
+    void short.loadFrom('1')
+    await waitBody(short, '文0')
+    expect(short.getState().snapshot.chapter).toBe('一章')
+  })
 })

@@ -270,18 +270,23 @@ export class Runtime {
     for (const slot of this.slots) {
       const data = parseSave(this.storage.get(saveKey(this.novelId, slot)))
       if (!data) continue
+      const sceneIdx = this.script.scenes.findIndex((s) => s.id === data.scene)
       list.push({
         slot,
         scene: data.scene,
-        chapter: chapterAt(
-          this.script, this.script.scenes.findIndex((s) => s.id === data.scene), data.index,
-        ),
+        // 実際にロードで開く位置の章を出す
+        chapter: chapterAt(this.script, sceneIdx, Math.min(data.index, this.textCount(sceneIdx) - 1)),
         index: data.index,
         savedAt: data.savedAt,
         preview: data.preview,
       })
     }
     return list
+  }
+
+  /** シーンの本文ブロック数。台本に無いシーンは 0 */
+  private textCount(sceneIdx: number): number {
+    return this.script.scenes[sceneIdx]?.steps.filter((s) => s.t === 'text').length ?? 0
   }
 
   async loadFrom(slot: string): Promise<void> {
@@ -304,8 +309,7 @@ export class Runtime {
       // 黙って別の位置に飛ばさない
       throw new LoadError(`セーブされたシーンが台本に存在しない: ${save.scene}`)
     }
-    const scene = this.script.scenes[sceneIdx]
-    const blocks = scene.steps.filter((s) => s.t === 'text').length
+    const blocks = this.textCount(sceneIdx)
     if (blocks === 0) throw new LoadError(`シーンに本文が1つもない: ${save.scene}`)
 
     this.abortRun()

@@ -124,8 +124,8 @@ UI が Range API で測って境界をコアに渡し、ページに分かれて
 |---|---|
 | `npm run typecheck` | — |
 | `npm run lint` | — |
-| `npm test` | Vitest 161件 |
-| `npm run test:e2e` | Playwright 32件。DOM に関わる変更のときだけでよい |
+| `npm test` | Vitest 162件 |
+| `npm run test:e2e` | Playwright 34件。DOM に関わる変更のときだけでよい |
 
 > E2E は既定の並列実行（6 workers）で稀に落ちる（音声テストのタイムアウト）。
 > 縦持ちの実装より前から起きている。確実に見たいときは `--workers=1` を付ける。

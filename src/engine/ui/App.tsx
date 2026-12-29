@@ -101,7 +101,7 @@ export function App({ runtime }: { runtime: Runtime }) {
     }
     const onDown = (e: KeyboardEvent) => {
       if (e.key !== 'Control') { release(); return }
-      if (e.repeat) return
+      if (e.repeat || e.shiftKey || e.altKey || e.metaKey) return
       clearTimeout(timer)
       timer = window.setTimeout(() => { held = true; runtime.setSkipping(true) }, CTRL_HOLD_MS)
     }
@@ -163,7 +163,8 @@ export function App({ runtime }: { runtime: Runtime }) {
               </MessageBox>
             </div>
             <Chapter state={state} />
-            {state.view.endCard && <div className="wn-end">End</div>}
+            {/* 押すとステージのクリックとして届く。ボタンにするのは Enter でも戻れるようにするため */}
+            {state.view.endCard && <button className="wn-end" autoFocus>End</button>}
           </>
         ) : (
           <Title

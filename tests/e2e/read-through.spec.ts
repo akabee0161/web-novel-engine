@@ -789,6 +789,43 @@ test('長い本文の続きは、最後の1行を残して上へ流れる', asyn
   }).toBe(1)
 })
 
+test('長い本文の途中で枠の高さが変わっても、続きの位置は動かない', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  await page.goto('/')
+  // 3行ほどしか入らない大きさにして、必ず続きを出させる
+  await page.addStyleTag({ content: '.wn-messagebox { font-size: 13cqw !important; }' })
+  await page.getByRole('button', { name: 'はじめから' }).click()
+  await page.waitForSelector('.wn-messagebox')
+  await settle(page)
+  await expect(page.locator('.wn-page')).toHaveText(/1 \/ [2-9]/)
+  await tapNext(page)
+  await settle(page)
+  await expect(page.locator('.wn-page')).toHaveText(/2 \/ /)
+  const roll = page.locator('.wn-roll')
+  const before = await roll.evaluate((el) => el.style.transform)
+  expect(before).toContain('translateY')
+
+  // URL バーの伸縮を模す。向きは変わらないので、ページは割り直されない
+  await page.setViewportSize({ width: 390, height: 960 })
+  // 履歴を開閉して描き直させる
+  await page.getByRole('button', { name: '履歴' }).click()
+  await page.getByRole('button', { name: '閉じる' }).click()
+  expect(await roll.evaluate((el) => el.style.transform)).toBe(before)
+})
+
+test('他の修飾キーと一緒に押した Ctrl ではスキップしない', async ({ page }) => {
+  await startReading(page)
+  const skip = page.getByRole('button', { name: 'スキップ' })
+  for (const key of ['Shift', 'Alt', 'Meta']) {
+    await page.keyboard.down(key)
+    await page.keyboard.down('Control')
+    await page.waitForTimeout(350)
+    await expect(skip).toHaveAttribute('aria-pressed', 'false')
+    await page.keyboard.up('Control')
+    await page.keyboard.up(key)
+  }
+})
+
 for (const size of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`操作ボタンは文字送り中も枠の右上に出ていて、本文と名札に重ならない（${size.width}x${size.height}）`, async ({ page }) => {
     await page.setViewportSize(size)
@@ -836,14 +873,26 @@ test('Ctrl を押しているあいだスキップし、終わりの画面から
   // ボタンは1回押すと進み続け、画面を押すと止まる
   await skip.click()
   await expect(skip).toHaveAttribute('aria-pressed', 'true')
-  await tap(page)
+  // 止めるクリックでは本文を進めない。60ms ごとに進むので、クリック待ちの瞬間に
+  // 本文の記録とクリックをページの中で同時に行う
+  const atStop = await stage(page).evaluate((el: HTMLElement) => new Promise<string>((done) => {
+    const watch = () => {
+      if (el.dataset.phase !== 'waiting') { requestAnimationFrame(watch); return }
+      done(el.querySelector('.wn-body')!.textContent!)
+      el.click()
+    }
+    watch()
+  }))
   await expect(skip).toHaveAttribute('aria-pressed', 'false')
+  await page.waitForTimeout(300)
+  expect(await body(page).textContent()).toBe(atStop)
 
   await skip.click()
   await expect(page.locator('.wn-end')).toHaveText('End', { timeout: 20_000 })
   await expect(stage(page)).toHaveAttribute('data-phase', 'ended')
   await expect(skip).toHaveCount(0)
-  await tap(page)
+  // キーボードだけでも戻れる
+  await page.keyboard.press('Enter')
   await expect(page.locator('.wn-title')).toBeVisible()
   await page.getByRole('button', { name: 'はじめから' }).click()
   await settle(page)
