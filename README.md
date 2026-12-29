@@ -88,8 +88,8 @@ npm run test:e2e                                # DOM に関わる変更のと�
    本物を置くときは、同じ名前のダミーを消す（1つの名前に置くファイルは1つだけ）
 4. **読む。** `NOVEL=<作品ID> npm run dev` で開き、`NOVEL=<作品ID> npm run build` で
    `dist/<作品ID>/` に出力する。素材が足りないと、足りないものがまとめてエラーに出る。
-   ただし、表情を省いた `@show mika` の画像（`mika_normal`）は無くてもエラーにならないので、
-   1で報告された素材の一覧でも確かめる（`gen:assets` はこの分のダミーも作る）
+   ただし、表情を省いた `@show mika` の画像（`mika_normal`）は無くてもエラーにならない。
+   初めて出す人物には `@show mika normal` のように表情を書いておく（`/novel-to-wn` はそう書く）
 
 台本を自分で書くときは、1の代わりに `npm run scaffold:novel -- kieta-ippen <作品ID>` で雛形を作り、
 `novels/<作品ID>/script.wn` を書く。
