@@ -73,7 +73,10 @@ web-novel-engine/
 │       ├── speaker.ts    ネームプレートに出す名前の規則
 │       ├── useEngine.ts  useSyncExternalStore のラッパ
 │       └── style.css
-├── tools/wn-compile/     ← 台本コンパイラ（Vite プラグイン）
+├── tools/
+│   ├── wn-compile/       ← 台本コンパイラ（Vite プラグイン）
+│   ├── scaffold-novel/   ← 作品の雛形を作る
+│   └── gen-dummy-assets/ ← 足りない素材をダミーで作る
 ├── tests/                ← src / tools をミラーする
 │   ├── compile/
 │   ├── core/
@@ -99,7 +102,7 @@ web-novel-engine/
   "build:all": "for d in novels/*/; do NOVEL=$(basename $d) vite build || exit 1; done",
   "test":      "vitest run",
   "test:e2e":  "playwright test",
-  "gen:assets":"node tools/gen-dummy-assets.mjs novels/kieta-ippen/public",
+  "gen:assets":"node tools/gen-dummy-assets/index.ts",
   "lint":      "eslint .",
   "typecheck": "tsc --noEmit"
 }
@@ -382,7 +385,8 @@ import script from './script.wn'   // 型は CompiledScript
 
 **実素材はリポジトリに置かない。** git はバイナリの差分を持てないため履歴が単調増加し、
 購入素材は公開リポジトリに置けない。`novels/*/public/` にあるのは動作確認用のダミーだけで、
-`tools/gen-dummy-assets.mjs`（`npm run gen:assets`）で再生成できる。
+`npm run gen:assets -- <作品ID>`（`tools/gen-dummy-assets/`）が、台本の使う素材のうち無いものだけを作る。
+既にある素材は、拡張子が違っていても上書きしない。
 
 **素材の秘匿はできない。** 静的サイトなので配信物は必ず取得できる。
 この設定が守るのは「リポジトリに原本を置かない」ことだけであり、難読化・暗号化は設計に含めない。

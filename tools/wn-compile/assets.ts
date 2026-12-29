@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, statSync } from 'node:fs'
 import { join, parse as parsePath } from 'node:path'
 
 const KINDS = ['bg', 'bgm', 'se', 'chara'] as const
@@ -15,10 +15,13 @@ export function scanAssets(publicDir: string): Record<string, string> {
   for (const kind of KINDS) {
     const dir = join(publicDir, kind)
     if (!existsSync(dir)) continue
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isFile()) continue
-      const { name } = parsePath(entry.name)
-      table[`${kind}/${name}`] = `${kind}/${entry.name}`
+    for (const entry of readdirSync(dir)) {
+      // .gitkeep や .DS_Store は素材ではない
+      if (entry.startsWith('.')) continue
+      // リンクで置いた素材も使えるように、リンクの先を見る。リンク切れは無いものとして扱う
+      if (!statSync(join(dir, entry), { throwIfNoEntry: false })?.isFile()) continue
+      const { name } = parsePath(entry)
+      table[`${kind}/${name}`] = `${kind}/${entry}`
     }
   }
   return table

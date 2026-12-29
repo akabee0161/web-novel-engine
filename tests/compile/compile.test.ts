@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -75,6 +75,28 @@ describe('素材の解決', () => {
   it('素材の置き忘れがビルドエラーになる', () => {
     expect(() => compile('@bg missing\n本文', 'test.wn', pub))
       .toThrow('test.wn:1: 素材が見つからない: bg/missing')
+  })
+
+  it('足りない素材を、重複を除いて一度に全部出す', () => {
+    const source = '@bg missing\n@bg rain\n@show mika smile\n本文\n= scene B\n@bg missing\n@bgm daily\n@se door'
+    expect(() => compile(source, 'test.wn', pub)).toThrow(
+      'test.wn:1: 素材が見つからない（4件）:\n  bg/missing\n  chara/mika_smile\n  bgm/daily\n  se/door',
+    )
+  })
+
+  it('リンクで置いた素材も見つかる。リンク切れは無いものとして扱う', () => {
+    const dir = fixturePublic()
+    symlinkSync(join(dir, 'bg', 'rain.svg'), join(dir, 'bg', 'linked.svg'))
+    symlinkSync(join(dir, 'nai.svg'), join(dir, 'bg', 'broken.svg'))
+    expect(compile('@bg linked\n本文', 'test.wn', dir).assets['bg/linked']).toBe('bg/linked.svg')
+    expect(() => compile('@bg broken\n本文', 'test.wn', dir)).toThrow('素材が見つからない: bg/broken')
+  })
+
+  it('.gitkeep などの隠しファイルは素材の表に入らない', () => {
+    const dir = fixturePublic()
+    writeFileSync(join(dir, 'bg', '.gitkeep'), '')
+    const r = compile('本文', 'test.wn', dir)
+    expect(Object.keys(r.assets).sort()).toEqual(['bg/rain', 'chara/mika_normal'])
   })
 
   it('表情を省略した @show は存在チェックしない', () => {
