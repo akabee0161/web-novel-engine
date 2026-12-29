@@ -16,7 +16,8 @@ export function scanAssets(publicDir: string): Record<string, string> {
     const dir = join(publicDir, kind)
     if (!existsSync(dir)) continue
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (!entry.isFile()) continue
+      // .gitkeep や .DS_Store は素材ではない
+      if (!entry.isFile() || entry.name.startsWith('.')) continue
       const { name } = parsePath(entry.name)
       table[`${kind}/${name}`] = `${kind}/${entry.name}`
     }

@@ -77,6 +77,20 @@ describe('素材の解決', () => {
       .toThrow('test.wn:1: 素材が見つからない: bg/missing')
   })
 
+  it('足りない素材を、重複を除いて一度に全部出す', () => {
+    const source = '@bg missing\n@bg rain\n@show mika smile\n本文\n= scene B\n@bg missing\n@bgm daily\n@se door'
+    expect(() => compile(source, 'test.wn', pub)).toThrow(
+      'test.wn:1: 素材が見つからない（4件）:\n  bg/missing\n  chara/mika_smile\n  bgm/daily\n  se/door',
+    )
+  })
+
+  it('.gitkeep などの隠しファイルは素材の表に入らない', () => {
+    const dir = fixturePublic()
+    writeFileSync(join(dir, 'bg', '.gitkeep'), '')
+    const r = compile('本文', 'test.wn', dir)
+    expect(Object.keys(r.assets).sort()).toEqual(['bg/rain', 'chara/mika_normal'])
+  })
+
   it('表情を省略した @show は存在チェックしない', () => {
     expect(() => compile('@show mika pos:left\n本文', 'test.wn', pub)).not.toThrow()
   })

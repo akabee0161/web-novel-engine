@@ -3,6 +3,7 @@ import type { Plugin } from 'vite'
 import type { CompiledScript, Scene, Step } from '../../src/engine/core/script.ts'
 import { scanAssets } from './assets.ts'
 import { parse, WnError, type RawStep } from './parse.ts'
+import { collectAssetRefs } from './refs.ts'
 
 /** engine-spec の定義: シーン名 \n 話者名 \n 本文 を SHA-256、先頭12桁 */
 function hash(sceneId: string, speaker: string | null, body: string): string {
@@ -13,35 +14,26 @@ function hash(sceneId: string, speaker: string | null, body: string): string {
 }
 
 /**
- * 台本が参照している素材が assets に存在するか確かめる。
+ * 台本が参照している素材が assets に存在するか確かめる。足りないものは一度に全部知らせる。
  *
  * RawStep は行番号を保持していないため、エラーは file:1 を指す。行番号まで出すには
  * 全 step に行番号を持たせる必要があり、実行時に不要な情報が載る。
  * 素材名はメッセージに出るので、どの行かは検索すれば分かる。この妥協は意図的なもの。
+ *
+ * 表情を省略した @show は、その時点の表情がビルド時に確定しないため検査しない
  */
 function checkAssets(scenes: { steps: RawStep[] }[], assets: Record<string, string>, file: string) {
-  const missing = (key: string) => {
-    if (!(key in assets)) throw new WnError(file, 1, `素材が見つからない: ${key}`)
-  }
-  for (const scene of scenes) {
-    for (const step of scene.steps) {
-      switch (step.t) {
-        case 'bg':
-          missing(`bg/${step.name}`)
-          break
-        case 'bgm':
-          missing(`bgm/${step.name}`)
-          break
-        case 'se':
-          missing(`se/${step.name}`)
-          break
-        case 'show':
-          // 表情を省略した @show は、その時点の表情がビルド時に確定しないため検査しない
-          if (step.expr) missing(`chara/${step.id}_${step.expr}`)
-          break
-      }
-    }
-  }
+  const missing = collectAssetRefs(scenes)
+    .filter((ref) => ref.explicit && !(ref.key in assets))
+    .map((ref) => ref.key)
+  if (missing.length === 0) return
+  throw new WnError(
+    file,
+    1,
+    missing.length === 1
+      ? `素材が見つからない: ${missing[0]}`
+      : `素材が見つからない（${missing.length}件）:\n${missing.map((key) => `  ${key}`).join('\n')}`,
+  )
 }
 
 export function compile(source: string, file: string, publicDir: string): CompiledScript {
