@@ -326,6 +326,9 @@ test('バックログはクリック待ちのときだけ開き、シーンを�
   for (const [n, expected] of seen.entries()) expect(texts[n]).toContain(expected)
   expect(texts[0]).toContain(FIRST_BODY)
   expect(texts.at(-1)).toContain(current)
+  // 読み返したいのは直前の文なので、開いた時点で一番下（最新）が見えている
+  await expect(items.last()).toBeInViewport()
+  await expect(items.first()).not.toBeInViewport()
 
   // 閉じると元の位置のまま。読み返しは進行位置を動かさない
   await page.getByRole('button', { name: '閉じる' }).click()

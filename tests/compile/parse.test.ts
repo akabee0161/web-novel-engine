@@ -54,9 +54,10 @@ describe('話者', () => {
     expect(texts[1]).toMatchObject({ speaker: null, body: '彼女は笑った。' })
   })
 
-  it('引数なしの > は話者を伏せる（話者なしと同じ扱い）', () => {
-    const r = parse('>\n「……」', 'test.wn')
-    expect(r.scenes[0].steps[0]).toMatchObject({ speaker: null })
+  it('引数なしの > は話者を伏せる（> が無い行とは別の値になる）', () => {
+    const r = parse('>\n「……」\n「……」', 'test.wn')
+    expect(r.scenes[0].steps[0]).toMatchObject({ speaker: '' })
+    expect(r.scenes[0].steps[1]).toMatchObject({ speaker: null })
   })
 })
 

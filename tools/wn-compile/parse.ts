@@ -70,7 +70,8 @@ export function parse(source: string, file: string): ParseResult {
     }
 
     if (line.startsWith('>')) {
-      speaker = line.slice(1).trim() || null
+      // 引数なしは空文字列のまま残す。null（`>` なし）と区別しないと、伏せた「…」に主人公の名前が出る
+      speaker = line.slice(1).trim()
       hasSpeaker = true
       continue
     }

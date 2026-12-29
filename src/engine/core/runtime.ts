@@ -247,11 +247,17 @@ export class Runtime {
     // index がブロック数を超えていたら最後のブロックにクランプする
     this.replayTarget = Math.min(save.index, blocks - 1)
     this.replaying = true
+    const run = this.runFrom(sceneIdx, 0)
+    const gen = this.generation
     try {
-      await this.runFrom(sceneIdx, 0)
+      await run
     } finally {
-      this.replaying = false
-      this.replayTarget = -1
+      // 続けてロードされると、打ち切られたこちらの finally が後から動く。
+      // 自分がまだ最新のときだけ片付けないと、次のロードの早送りを止めてしまう
+      if (gen === this.generation) {
+        this.replaying = false
+        this.replayTarget = -1
+      }
     }
   }
 
