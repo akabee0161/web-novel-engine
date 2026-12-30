@@ -62,7 +62,7 @@ npm run wn:validate -- novels/<作品ID>/script.wn      # 台本の構文だけ�
 npm run gen:assets -- <作品ID>                        # 台本が使う素材のうち、無いものをダミーで作る
 ```
 
-原稿から台本を作るのは `/novel-to-wn` スキル。全体の流れは README の「原稿から作品を作る」。
+原稿から台本を作るのは `/novel-to-wn` スキル。全体の流れは `docs/guide.md` の「原稿から作品を作る」。
 
 **拡張子と置き場所で走らせる側が決まる。** `tests/**/*.test.ts` は Vitest、
 `tests/e2e/**` は Playwright。`vitest.config.ts` が `tests/e2e/**` を除外しているため、
